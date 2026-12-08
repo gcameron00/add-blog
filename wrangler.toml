@@ -30,6 +30,15 @@ compatibility_date = "2026-07-01"
 compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = true
 
+# Workers Logs (dashboard → Worker → Observability): persists console.*
+# output and one log per invocation (request/cron metadata, outcome, CPU
+# time). `observability` is an inheritable key, so this single top-level
+# block applies to every [env.NAME] site below — no per-env copy needed.
+# head_sampling_rate defaults to 1 (log every invocation).
+[observability.logs]
+enabled = true
+invocation_logs = true
+
 [assets]
 directory = "."
 binding = "ASSETS"

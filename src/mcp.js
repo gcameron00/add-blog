@@ -148,7 +148,8 @@ async function methodToolsCall(params, callCtx) {
       const payload = { error: { code: err.code, message: err.message, field: err.field, detail: err.detail } };
       return { content: [{ type: 'text', text: JSON.stringify(payload) }], isError: true };
     }
-    console.error(err);
+    // Workers Logs keeps an Error's stack trace but not its message, so log the message as text.
+    console.error(`MCP tool ${name} failed: ${err.message}`, err);
     return { content: [{ type: 'text', text: JSON.stringify({ error: { code: 'internal_error', message: 'Unexpected error.' } }) }], isError: true };
   }
 }
@@ -266,7 +267,7 @@ export async function handleMcp(request, url, ctxBundle) {
     return jsonResponse(rpcResult(id, result));
   } catch (err) {
     if (err instanceof JsonRpcError) return jsonResponse(rpcError(id, err));
-    console.error(err);
+    console.error(`MCP ${method} failed: ${err.message}`, err);
     return jsonResponse(rpcError(id, { code: -32603, message: 'Internal error.' }));
   }
 }

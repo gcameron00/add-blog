@@ -4,6 +4,7 @@
  * readable; this route is the only path to it.
  */
 
+import { safeDecode } from './safe-decode.js';
 import { GPX_CONTENT_TYPE } from './track.js';
 
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -14,7 +15,8 @@ export async function handleMedia(request, url, env) {
   // No R2 binding yet — fall through to static assets rather than throwing.
   if (!env.MEDIA) return null;
 
-  const key = decodeURIComponent(url.pathname.slice('/media/'.length));
+  const key = safeDecode(url.pathname.slice('/media/'.length));
+  if (key === null) return new Response('Not found', { status: 404 });
   if (!key) return null;
 
   const object = await env.MEDIA.get(key, { onlyIf: request.headers });

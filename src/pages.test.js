@@ -121,6 +121,11 @@ describe('GET /posts/:slug', () => {
     const res = await get('/posts/notes-on-the-media-pipeline');
     expect(res.status).toBe(404);
   });
+
+  it('404s rather than 500s for a slug whose percent-encoding is not valid UTF-8', async () => {
+    const res = await get('/posts/%8Ai%BA%F9O');
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('GET /post/?slug=… (legacy)', () => {
@@ -409,6 +414,14 @@ describe('handleCollectionIndexPage / handleCollectionItemPage / handleLegacyCol
     expect(res).not.toBeNull();
     expect(res.status).toBe(404);
     expect(res.headers.get('Content-Type')).toContain('text/html');
+  });
+
+  it('handleCollectionItemPage 404s a slug whose percent-encoding is not valid UTF-8', async () => {
+    await setSetting('collections', [PROJECT_COLLECTION]);
+    const url = new URL(`https://${HOST}/portfolio/%8Ai%BA%F9O`);
+    const req = new Request(url);
+    const res = await handleCollectionItemPage(req, url, env);
+    expect(res.status).toBe(404);
   });
 
   it('handleLegacyCollectionRedirect 301s the query-string legacy form to the canonical <base_path>/<slug>', async () => {

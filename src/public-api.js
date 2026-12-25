@@ -7,6 +7,7 @@
  */
 
 import { listPublishedPosts, getPublishedPostBySlug, listTags, getArchive } from './db.js';
+import { safeDecode } from './safe-decode.js';
 
 // docs/architecture.md §5: "Public /api/* JSON" caching policy.
 const CACHE_CONTROL = 'public, max-age=30, s-maxage=300';
@@ -48,7 +49,8 @@ export async function handlePublicApi(request, url, env) {
   }
 
   if (segments.length === 3 && segments[1] === 'posts') {
-    const slug = decodeURIComponent(segments[2]);
+    const slug = safeDecode(segments[2]);
+    if (slug === null) return notFound();
     const post = await getPublishedPostBySlug(env.DB, slug);
     if (!post) return notFound(`No published post at "${slug}".`);
     return json({ data: post });

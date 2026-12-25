@@ -28,7 +28,8 @@ export async function withErrors(fn) {
       if (err.detail) extra.detail = err.detail;
       return apiError(err.status, err.code || 'bad_request', err.message, extra);
     }
-    console.error(err);
+    // Workers Logs keeps an Error's stack trace but not its message, so log the message as text.
+    console.error(`Unexpected error: ${err.message}`, err);
     return apiError(500, 'internal_error', 'Unexpected error.');
   }
 }

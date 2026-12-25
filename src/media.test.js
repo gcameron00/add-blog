@@ -35,6 +35,21 @@ describe('GET /media/:key', () => {
     expect(res.status).toBe(404);
   });
 
+  it('404s rather than 500s for percent-encoding that is not valid UTF-8', async () => {
+    // Real paths a scanner sent to laax.ski on 2026-12-24.
+    for (const key of ['2026/08/%8Ai%BA%F9O/phpinfo/', '2026/08/%F1%B7%C38.', '2026/08/.%F8']) {
+      const res = await SELF.fetch(`https://${HOST}/media/${key}`);
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it('still decodes a validly encoded key', async () => {
+    await env.MEDIA.put('2026/07/zürich lake.png', 'x', { httpMetadata: { contentType: 'image/png' } });
+    const res = await SELF.fetch(`https://${HOST}/media/2026/07/z%C3%BCrich%20lake.png`);
+    expect(res.status).toBe(200);
+    await res.arrayBuffer();
+  });
+
   it('supports HEAD with no body', async () => {
     const res = await SELF.fetch(`https://${HOST}${URL_PATH}`, { method: 'HEAD' });
     expect(res.status).toBe(200);

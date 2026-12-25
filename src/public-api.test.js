@@ -110,6 +110,12 @@ describe('GET /api/posts/:slug', () => {
     const res = await get('/api/posts/does-not-exist');
     expect(res.status).toBe(404);
   });
+
+  it('404s with the JSON error envelope for a slug that is not valid UTF-8', async () => {
+    const res = await get('/api/posts/%8Ai%BA%F9O');
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('not_found');
+  });
 });
 
 describe('GET /api/tags', () => {

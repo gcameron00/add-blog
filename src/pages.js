@@ -12,6 +12,7 @@
 
 import { getPublishedItemBySlug, getPublishedPostBySlug, getSettings, listPublishedItems } from './db.js';
 import { escapeHtml, renderMarkdown } from '../assets/js/markdown.js';
+import { safeDecode } from './safe-decode.js';
 import { applySiteBranding, applyHomeMeta, applyImageMeta, isFeatureEnabled } from './site-template.js';
 import { collectionTitle, findCollectionByLegacyPath, findCollectionByPath, renderCollectionIndex, renderCollectionItem, resolveCollections } from './collections.js';
 
@@ -106,7 +107,10 @@ export async function handlePostPage(request, url, env) {
   // No D1 binding yet — fall through to static assets rather than throwing.
   if (!env.DB) return null;
 
-  const slug = decodeURIComponent(match[1]);
+  const slug = safeDecode(match[1]);
+  // Plain 404, not the page shell below: assets/js/post.js decodes the same
+  // path in the browser and would throw on it too.
+  if (slug === null) return new Response('Not found', { status: 404 });
   const [post, settings] = await Promise.all([getPublishedPostBySlug(env.DB, slug), getSettings(env.DB)]);
   const siteTitle = settings.site_title || 'The add-blog Journal';
 
@@ -221,7 +225,8 @@ export async function handleCollectionItemPage(request, url, env) {
   const rest = normalized.slice(base.length + 1);
   if (!rest || rest.includes('/')) return null; // only a single slug segment is a valid item path
 
-  const slug = decodeURIComponent(rest);
+  const slug = safeDecode(rest);
+  if (slug === null) return new Response('Not found', { status: 404 });
   const siteTitle = settings.site_title || 'The add-blog Journal';
   const item = await getPublishedItemBySlug(env.DB, collection.type, slug);
 

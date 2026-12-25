@@ -150,6 +150,7 @@ with D1 keeping the metadata row that points at each R2 object.
 │   ├── public-api.js         GET /api/posts, /posts/:slug, /tags, /archive
 │   ├── pages.js               Server-rendered /posts/:slug + the legacy redirect
 │   ├── media.js               GET /media/:key — R2 streaming
+│   ├── safe-decode.js         decodeURIComponent that returns null on malformed paths
 │   ├── feeds.js               feed.xml, atom.xml, sitemap.xml, robots.txt
 │   ├── access.js              Cloudflare Access JWT verification (Phase 4)
 │   ├── auth.js                 Role table + authors-row resolution (Phase 4)

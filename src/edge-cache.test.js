@@ -117,6 +117,12 @@ describe('edgeCacheKey', () => {
     const key = edgeCacheKey(new Request('https://x.test/api/posts?tag=ski&utm_medium=social&gclid=1'));
     expect(key).toBe('https://x.test/api/posts?tag=ski');
   });
+
+  it('versions media, so copies cached before a change to how it is served are never matched', () => {
+    const key = edgeCacheKey(new Request('https://x.test/media/a.jpg?utm_source=x'));
+    expect(key).toMatch(/^https:\/\/x\.test\/media\/a\.jpg\?media-cache=\d+$/);
+    expect(edgeCacheKey(new Request('https://x.test/media/a.jpg?media-cache=1'))).toBe(key);
+  });
 });
 
 describe('isEdgeCacheableRequest', () => {

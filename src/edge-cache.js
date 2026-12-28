@@ -26,6 +26,11 @@
 // cache entry. Anything else in the query string stays part of the key.
 const IGNORED_PARAMS = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref)$/i;
 
+// Media is cached for a year, and a purge only reaches one data centre, so
+// changing what src/media.js serves for an existing key needs a new cache
+// key. Bump this to leave every older copy behind. (2: metadata stripped.)
+const MEDIA_CACHE_VERSION = '2';
+
 export const EDGE_CACHE_HEADER = 'X-Edge-Cache';
 
 /** Off only when explicitly disabled (vitest.config.js does, so routing tests never see a cached copy). */
@@ -33,12 +38,13 @@ export function edgeCacheEnabled(env) {
   return env.EDGE_CACHE !== 'off' && typeof caches !== 'undefined';
 }
 
-/** The URL a request is cached under — its own URL, minus tracking parameters. */
+/** The URL a request is cached under — its own URL, minus tracking parameters, plus a version for media. */
 export function edgeCacheKey(request) {
   const url = new URL(request.url);
   for (const name of [...url.searchParams.keys()]) {
     if (IGNORED_PARAMS.test(name)) url.searchParams.delete(name);
   }
+  if (url.pathname.startsWith('/media/')) url.searchParams.set('media-cache', MEDIA_CACHE_VERSION);
   return url.href;
 }
 

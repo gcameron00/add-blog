@@ -376,6 +376,14 @@ made publicly readable — all access goes through the Worker, so the public hos
 can enforce that only keys referenced by a published post are reachable if that
 becomes a requirement.
 
+**Embedded metadata** (location, capture time, device) is removed from JPEG, PNG and WebP
+images as they are served, by `src/strip-metadata.js`, so it covers every upload route and
+files stored before it existed. Pixels, colour profile and orientation are unchanged; HDR
+gain maps and motion-photo video are dropped. The stored original keeps its metadata and is
+only reachable through the Worker. AVIF isn't covered. Because media is cached as immutable,
+a change to what an existing key serves also needs `MEDIA_CACHE_VERSION` in
+`src/edge-cache.js` bumped.
+
 **Uploads** go through the Worker rather than a presigned URL. Uploads are editor-sized
 and infrequent, the Worker already has the Access identity in hand, and proxying lets
 it validate content type, enforce a size cap, compute the checksum for the key, and

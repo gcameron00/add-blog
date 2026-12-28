@@ -8,6 +8,6 @@
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.18.8",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }

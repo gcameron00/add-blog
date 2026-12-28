@@ -5,7 +5,6 @@
  */
 
 import { safeDecode } from './safe-decode.js';
-import { stripImageMetadata } from './strip-metadata.js';
 import { GPX_CONTENT_TYPE } from './track.js';
 
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -37,11 +36,5 @@ export async function handleMedia(request, url, env) {
   const hasBody = 'body' in object && object.body;
   if (!hasBody) return new Response(null, { status: 304, headers });
   if (request.method === 'HEAD') return new Response(null, { headers });
-  // Every image leaves through here, however and whenever it was uploaded, so
-  // this is where location and other embedded metadata comes off. R2 keeps
-  // the original. src/edge-cache.js means it runs once per cached copy.
-  if (object.httpMetadata?.contentType?.startsWith('image/')) {
-    return new Response(stripImageMetadata(new Uint8Array(await object.arrayBuffer())), { headers });
-  }
   return new Response(object.body, { headers });
 }

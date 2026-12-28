@@ -376,13 +376,10 @@ made publicly readable — all access goes through the Worker, so the public hos
 can enforce that only keys referenced by a published post are reachable if that
 becomes a requirement.
 
-**Embedded metadata** (location, capture time, device) is removed from JPEG, PNG and WebP
-images as they are served, by `src/strip-metadata.js`, so it covers every upload route and
-files stored before it existed. Pixels, colour profile and orientation are unchanged; HDR
-gain maps and motion-photo video are dropped. The stored original keeps its metadata and is
-only reachable through the Worker. AVIF isn't covered. Because media is cached as immutable,
-a change to what an existing key serves also needs `MEDIA_CACHE_VERSION` in
-`src/edge-cache.js` bumped.
+**Location** is removed from a photo before it is stored: `src/strip-location.js` blanks the
+GPS position in JPEG, PNG and WebP files in place, leaving everything else, HDR included,
+byte for byte as it was. The checksum (and so the key) is of the file as uploaded, so
+uploading the same photo again still finds it. AVIF isn't covered.
 
 **Uploads** go through the Worker rather than a presigned URL. Uploads are editor-sized
 and infrequent, the Worker already has the Access identity in hand, and proxying lets

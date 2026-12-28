@@ -32,6 +32,7 @@ import {
 import { apiError, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
 import { buildMediaKey, detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
+import { stripLocation } from './strip-location.js';
 import { GPX_CONTENT_TYPE, looksLikeGpx } from './track.js';
 
 // Exported so src/mcp-tools.js's `upload_media_from_url` validates a fetched
@@ -89,7 +90,9 @@ export async function mapMedia(db, row) {
  * Stores an already-validated upload in R2 and D1. Shared by the REST upload
  * below and src/mcp-tools.js's two upload tools. Content-addressed, so it is
  * idempotent: the same bytes uploaded twice return the existing row, with
- * `created: false`, rather than writing a duplicate. The caller writes the
+ * `created: false`, rather than writing a duplicate. The checksum is of the
+ * bytes as uploaded, before any GPS position is blanked, so uploading the same
+ * photo again still matches. The caller writes the
  * audit entry, since `via` and the action name differ between them.
  */
 export async function storeMedia(env, { bytes, contentType, filename, alt, uploadedBy }) {
@@ -101,7 +104,7 @@ export async function storeMedia(env, { bytes, contentType, filename, alt, uploa
   const key = buildMediaKey(now, checksum, filename);
   const dimensions = detectDimensions(bytes, contentType) || {};
 
-  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
+  await env.MEDIA.put(key, stripLocation(bytes), { httpMetadata: { contentType } });
   await insertMedia(env.DB, {
     key,
     filename: sanitizeFilename(filename),

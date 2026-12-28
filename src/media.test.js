@@ -30,17 +30,6 @@ describe('GET /media/:key', () => {
     expect(new TextDecoder().decode(await res.arrayBuffer())).toBe('fake-png-bytes');
   });
 
-  it('serves a photo without its embedded metadata, whatever type it was labelled, and leaves the original in R2', async () => {
-    const jpeg = '\xff\xd8\xff\xe1\0\x11Exif\0\0MM-secret\xff\xda\0\x02pixels\xff\xd9';
-    const original = Uint8Array.from(jpeg, (c) => c.charCodeAt(0));
-    for (const [key, contentType] of [['2026/12/a-photo.jpeg', 'image/jpeg'], ['2026/12/b-mislabelled.png', 'image/png']]) {
-      await env.MEDIA.put(key, original, { httpMetadata: { contentType } });
-      const served = new Uint8Array(await (await SELF.fetch(`https://${HOST}/media/${key}`)).arrayBuffer());
-      expect(String.fromCharCode(...served)).toBe('\xff\xd8\xff\xda\0\x02pixels\xff\xd9');
-      expect((await env.MEDIA.head(key)).size).toBe(original.length);
-    }
-  });
-
   it('404s for a key that was never uploaded', async () => {
     const res = await SELF.fetch(`https://${HOST}/media/2026/07/never-uploaded.png`);
     expect(res.status).toBe(404);

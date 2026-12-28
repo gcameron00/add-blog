@@ -173,6 +173,21 @@ describe('POST /api/admin/media', () => {
     expect(rows.n).toBe(1);
   });
 
+  it('stores a photo without its GPS position, and still recognises the same photo uploaded again', async () => {
+    const tiff = 'MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x01\0\x02\0\0\0\x02N\0\0\0\0\0\0\0';
+    const jpeg = `\xff\xd8\xff\xe1\0${String.fromCharCode(8 + tiff.length)}Exif\0\0${tiff}\xff\xda\0\x02pixels\xff\xd9`;
+    const photo = () => new File([Uint8Array.from(jpeg, (c) => c.charCodeAt(0))], 'geotagged.jpg', { type: 'image/jpeg' });
+
+    const { data } = await (await upload(owner, { file: photo() })).json();
+    const stored = String.fromCharCode(...new Uint8Array(await (await env.MEDIA.get(data.key)).arrayBuffer()));
+    expect(stored).toBe(jpeg.replace('\0\x01\0\x01\0\x02\0\0\0\x02N', '\0'.repeat(11)));
+    expect(data.size_bytes).toBe(jpeg.length);
+
+    const again = await upload(owner, { file: photo() });
+    expect(again.status).toBe(200);
+    expect((await again.json()).data.key).toBe(data.key);
+  });
+
   it('lets an author-role identity upload', async () => {
     const res = await upload(author, { file: pngFile('author-upload.png'), alt: 'x' });
     expect(res.status).toBe(201);

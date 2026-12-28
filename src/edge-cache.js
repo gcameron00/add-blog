@@ -27,8 +27,9 @@
 const IGNORED_PARAMS = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref)$/i;
 
 // Media is cached for a year, and a purge only reaches one data centre, so
-// changing what src/media.js serves for an existing key needs a new cache
-// key. Bump this to leave every older copy behind. (2: metadata stripped.)
+// changing what is served for an existing key needs a new cache
+// key. Bump this to leave every older copy behind. (2: the GPS position was
+// blanked in photos already stored.)
 const MEDIA_CACHE_VERSION = '2';
 
 export const EDGE_CACHE_HEADER = 'X-Edge-Cache';

@@ -232,6 +232,9 @@ Returns the same item as `upload_media_from_url`, so a GPX file's `url` can go s
 into `{{gpx: …}}`. For both tools, uploading bytes that are already in the library
 returns the existing item, with its original filename and alt text.
 
+Both upload tools return `has_location`, `true` if the photo's metadata says where it was
+taken. The file is stored unchanged, so the model is asked to tell the user.
+
 **`upload_media_from_url`** *(author)* — `url`, `alt` (required — an upload with no alt
 text is rejected), optional `filename`. The Worker fetches, validates content type and
 size, stores in R2, and returns the key and public URL. It accepts images, PDFs and GPX

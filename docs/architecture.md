@@ -376,11 +376,6 @@ made publicly readable — all access goes through the Worker, so the public hos
 can enforce that only keys referenced by a published post are reachable if that
 becomes a requirement.
 
-**Location** is removed from a photo before it is stored: `src/strip-location.js` blanks the
-GPS position in JPEG, PNG and WebP files in place, leaving everything else, HDR included,
-byte for byte as it was. The checksum (and so the key) is of the file as uploaded, so
-uploading the same photo again still finds it. AVIF isn't covered.
-
 **Uploads** go through the Worker rather than a presigned URL. Uploads are editor-sized
 and infrequent, the Worker already has the Access identity in hand, and proxying lets
 it validate content type, enforce a size cap, compute the checksum for the key, and

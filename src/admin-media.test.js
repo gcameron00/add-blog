@@ -173,19 +173,21 @@ describe('POST /api/admin/media', () => {
     expect(rows.n).toBe(1);
   });
 
-  it('stores a photo without its GPS position, and still recognises the same photo uploaded again', async () => {
-    const tiff = 'MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x01\0\x02\0\0\0\x02N\0\0\0\0\0\0\0';
+  it('reports a photo that contains its location, on upload and in the library, and stores it unchanged', async () => {
+    const tiff = 'MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x02\0\x05\0\0\0\x03\0\0\0\0\0\0\0\0';
     const jpeg = `\xff\xd8\xff\xe1\0${String.fromCharCode(8 + tiff.length)}Exif\0\0${tiff}\xff\xda\0\x02pixels\xff\xd9`;
-    const photo = () => new File([Uint8Array.from(jpeg, (c) => c.charCodeAt(0))], 'geotagged.jpg', { type: 'image/jpeg' });
+    const bytes = Uint8Array.from(jpeg, (c) => c.charCodeAt(0));
+    const { data } = await (await upload(owner, { file: new File([bytes], 'geotagged.jpg', { type: 'image/jpeg' }) })).json();
+    expect(data.has_location).toBe(true);
+    expect(new Uint8Array(await (await env.MEDIA.get(data.key)).arrayBuffer())).toEqual(bytes);
 
-    const { data } = await (await upload(owner, { file: photo() })).json();
-    const stored = String.fromCharCode(...new Uint8Array(await (await env.MEDIA.get(data.key)).arrayBuffer()));
-    expect(stored).toBe(jpeg.replace('\0\x01\0\x01\0\x02\0\0\0\x02N', '\0'.repeat(11)));
-    expect(data.size_bytes).toBe(jpeg.length);
+    const plain = await (await upload(owner, { file: pngFile('no-location.png') })).json();
+    expect(plain.data.has_location).toBe(false);
 
-    const again = await upload(owner, { file: photo() });
-    expect(again.status).toBe(200);
-    expect((await again.json()).data.key).toBe(data.key);
+    const list = async () => (await (await callMedia(owner, jsonReq('GET', '/api/admin/media?q=geotagged'))).json()).data[0];
+    expect((await list()).has_location).toBe(true);
+    await env.DB.prepare(`UPDATE media SET has_location = NULL WHERE key = ?`).bind(data.key).run();
+    expect((await list()).has_location).toBeNull();
   });
 
   it('lets an author-role identity upload', async () => {

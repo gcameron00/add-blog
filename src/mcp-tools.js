@@ -489,8 +489,8 @@ async function uploadMediaFromUrl(args, { env, identity }) {
 }
 
 // Inline content passes through the model as tokens, so this is far below
-// MAX_UPLOAD_BYTES: room for a long GPX track or a web-sized image.
-const MAX_INLINE_UPLOAD_BYTES = 1024 * 1024;
+// MAX_UPLOAD_BYTES: room for a long GPX track or most web-sized images.
+const MAX_INLINE_UPLOAD_BYTES = 2 * 1024 * 1024;
 
 /** The one inline payload in `args`, as bytes, plus which field it came from. */
 function inlineUploadBytes(args) {

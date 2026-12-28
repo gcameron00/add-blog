@@ -278,14 +278,14 @@ describe('upload_media', () => {
     ['SVG as base64', { filename: 'a.png', alt: 'x', content_base64: btoa('<svg onload="alert(1)"/>') }, 'unsupported_media_type', 'content_base64'],
     ['non-GPX text', { filename: 'a.gpx', alt: 'x', content: '<svg/>' }, 'unsupported_media_type', 'content'],
     ['GPX without a .gpx filename', { filename: 'a.xml', alt: 'x', content: gpx('name') }, 'unsupported_media_type', 'filename'],
-    ['oversized text', { filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(1024 * 1024 + 1) }, 'payload_too_large', 'content'],
-    ['oversized base64', { filename: 'a.png', alt: 'x', content_base64: 'A'.repeat(1024 * 1024 * 2) }, 'payload_too_large', 'content_base64'],
+    ['oversized text', { filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(2 * 1024 * 1024 + 1) }, 'payload_too_large', 'content'],
+    ['oversized base64', { filename: 'a.png', alt: 'x', content_base64: 'A'.repeat(3 * 1024 * 1024) }, 'payload_too_large', 'content_base64'],
   ])('rejects %s, naming the field', async (_label, args, code, field) => {
     expect((await upload(args)).error).toMatchObject({ code, field });
   });
 
   it('tells the client what to do with a file that is too large', async () => {
-    const { error } = await upload({ filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(1024 * 1024 + 1) });
+    const { error } = await upload({ filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(2 * 1024 * 1024 + 1) });
     expect(error.message).toContain('upload_media_from_url');
   });
 });

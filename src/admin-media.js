@@ -55,7 +55,7 @@ export const ALLOWED_TYPES = new Set([
 // stays exactly the set of types trusted on their label alone.
 export const GPX_DECLARED_TYPES = new Set(['application/gpx+xml', 'application/xml', 'text/xml', 'application/octet-stream']);
 
-/** The content type to store an upload under, or null if it isn't an allowed upload. Shared with src/mcp-tools.js's upload_media_from_url. */
+/** The content type to store an upload under, or null if it isn't an allowed upload. Shared with src/mcp-tools.js's upload tools. */
 export function uploadContentType(declaredType, filename, bytes) {
   if (ALLOWED_TYPES.has(declaredType)) return declaredType;
   const gpxLabel = !declaredType || GPX_DECLARED_TYPES.has(declaredType);
@@ -63,7 +63,7 @@ export function uploadContentType(declaredType, filename, bytes) {
   return null;
 }
 
-// Exported for src/mcp-tools.js's `list_media` and `upload_media_from_url` —
+// Exported for src/mcp-tools.js's `list_media` and upload tools —
 // same shape a human sees in the admin media library, so an agent and an
 // editor are never looking at two different ideas of what a media row is.
 export async function mapMedia(db, row) {
@@ -83,6 +83,38 @@ export async function mapMedia(db, row) {
     created_at: row.created_at,
     used_by: usedBy,
   };
+}
+
+/**
+ * Stores an already-validated upload in R2 and D1. Shared by the REST upload
+ * below and src/mcp-tools.js's two upload tools. Content-addressed, so it is
+ * idempotent: the same bytes uploaded twice return the existing row, with
+ * `created: false`, rather than writing a duplicate. The caller writes the
+ * audit entry, since `via` and the action name differ between them.
+ */
+export async function storeMedia(env, { bytes, contentType, filename, alt, uploadedBy }) {
+  const checksum = await sha256Hex(bytes);
+  const existing = await getMediaByChecksum(env.DB, checksum);
+  if (existing) return { media: existing, created: false };
+
+  const now = new Date();
+  const key = buildMediaKey(now, checksum, filename);
+  const dimensions = detectDimensions(bytes, contentType) || {};
+
+  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
+  await insertMedia(env.DB, {
+    key,
+    filename: sanitizeFilename(filename),
+    content_type: contentType,
+    size_bytes: bytes.byteLength,
+    width: dimensions.width ?? null,
+    height: dimensions.height ?? null,
+    alt,
+    checksum,
+    uploaded_by: uploadedBy,
+    created_at: now.toISOString(),
+  });
+  return { media: await getMediaByKey(env.DB, key), created: true };
 }
 
 async function uploadHandler(request, env, identity) {
@@ -110,46 +142,21 @@ async function uploadHandler(request, env, identity) {
     return apiError(413, 'payload_too_large', `Uploads are capped at ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`);
   }
 
-  const buffer = await file.arrayBuffer();
-  const bytes = new Uint8Array(buffer);
+  const bytes = new Uint8Array(await file.arrayBuffer());
   const fileType = uploadContentType(file.type || '', file.name, bytes);
   if (!fileType) {
     return apiError(415, 'unsupported_media_type', `"${file.type || 'unknown'}" is not an allowed upload type.`);
   }
-  const checksum = await sha256Hex(bytes);
-
-  // Content-addressed uploads are idempotent — the same bytes uploaded
-  // twice return the existing object rather than writing a duplicate.
-  const existing = await getMediaByChecksum(env.DB, checksum);
-  if (existing) {
-    return Response.json({ data: await mapMedia(env.DB, existing) });
+  const { media, created } = await storeMedia(env, {
+    bytes, contentType: fileType, filename: file.name, alt: typeof alt === 'string' ? alt : null, uploadedBy: identity.author.id,
+  });
+  if (created) {
+    await writeAuditLog(env.DB, {
+      actor: identity.email, via: 'ui', action: 'media.upload', entity: 'media', entityId: media.key,
+      detail: { filename: media.filename },
+    });
   }
-
-  const now = new Date();
-  const key = buildMediaKey(now, checksum, file.name);
-
-  const dimensions = detectDimensions(bytes, fileType) || {};
-
-  await env.MEDIA.put(key, buffer, { httpMetadata: { contentType: fileType } });
-  await insertMedia(env.DB, {
-    key,
-    filename: sanitizeFilename(file.name),
-    content_type: fileType,
-    size_bytes: file.size,
-    width: dimensions.width ?? null,
-    height: dimensions.height ?? null,
-    alt: typeof alt === 'string' ? alt : null,
-    checksum,
-    uploaded_by: identity.author.id,
-    created_at: now.toISOString(),
-  });
-  await writeAuditLog(env.DB, {
-    actor: identity.email, via: 'ui', action: 'media.upload', entity: 'media', entityId: key,
-    detail: { filename: sanitizeFilename(file.name) },
-  });
-
-  const created = await getMediaByKey(env.DB, key);
-  return Response.json({ data: await mapMedia(env.DB, created) }, { status: 201 });
+  return Response.json({ data: await mapMedia(env.DB, media) }, { status: created ? 201 : 200 });
 }
 
 async function listHandler(url, env) {

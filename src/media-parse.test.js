@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
+import { detectDimensions, sanitizeFilename, sha256Hex, sniffContentType } from './media-parse.js';
 
 // Real, minimal files generated with ImageMagick (`magick -size WxH xc:color out.ext`)
 // — not hand-built byte arrays — so the parsers below are checked against
@@ -61,6 +61,39 @@ describe('detectDimensions', () => {
     expect(detectDimensions(new Uint8Array([1, 2, 3]), 'image/png')).toBeNull();
     expect(detectDimensions(new Uint8Array([1, 2, 3]), 'image/jpeg')).toBeNull();
     expect(detectDimensions(new Uint8Array(0), 'image/gif')).toBeNull();
+  });
+});
+
+describe('sniffContentType', () => {
+  const latin1 = (text) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+
+  it('recognises real encoder output for each image format', () => {
+    for (const [name, type] of [['png', 'image/png'], ['gif', 'image/gif'], ['webp', 'image/webp']]) {
+      expect(sniffContentType(bytesFor(name))).toBe(type);
+    }
+    for (const name of Object.keys(FIXTURES).filter((n) => /^jpe?g/.test(n))) {
+      expect(sniffContentType(bytesFor(name))).toBe('image/jpeg');
+    }
+  });
+
+  it('recognises a PDF, and AVIF as either the major or a compatible brand', () => {
+    expect(sniffContentType(latin1('%PDF-1.7\n'))).toBe('application/pdf');
+    expect(sniffContentType(latin1('\0\0\0\x14ftypavif\0\0\0\0mif1'))).toBe('image/avif');
+    expect(sniffContentType(latin1('\0\0\0\x18ftypmif1\0\0\0\0miafavif'))).toBe('image/avif');
+  });
+
+  it('returns null for other ISOBMFF files, text, and truncated or empty input', () => {
+    expect(sniffContentType(latin1('\0\0\0\x18ftypisom\0\0\0\0isommp42'))).toBeNull();
+    expect(sniffContentType(latin1('\0\0\0\x18ftyp'))).toBeNull();
+    expect(sniffContentType(latin1('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBeNull();
+    expect(sniffContentType(new Uint8Array(0))).toBeNull();
+  });
+
+  it('reads a view that does not start at the front of its buffer', () => {
+    const file = latin1('\0\0\0\x14ftypavif\0\0\0\0mif1');
+    const padded = new Uint8Array(file.length + 7);
+    padded.set(file, 7);
+    expect(sniffContentType(padded.subarray(7))).toBe('image/avif');
   });
 });
 

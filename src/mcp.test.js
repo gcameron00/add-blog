@@ -6,7 +6,7 @@
  * ahead of this file existing at all).
  */
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { handleMcp } from './mcp.js';
 import { resolveAuthor } from './auth.js';
 import { recordView } from './views.js';
@@ -212,6 +212,106 @@ const PROJECT_COLLECTION = {
 async function setCollectionsSetting(collections) {
   await env.DB.prepare(`UPDATE settings SET value = ? WHERE key = 'collections'`).bind(JSON.stringify(collections)).run();
 }
+
+describe('upload_media', () => {
+  // The same real 12x7 PNG as src/admin-media.test.js.
+  const PNG_BASE64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAwAAAAHAQMAAAAGfD5nAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGUExURf8AAP///0EdNBEAAAABYktHRAH/Ai3eAAAAB3RJTUUH6gccESQgBIauWgAAACV0RVh0ZGF0ZTpjcmVhdGUAMjAyNi0wNy0yOFQxNzozNjozMiswMDowMP7sXxMAAAAldEVYdGRhdGU6bW9kaWZ5ADIwMjYtMDctMjhUMTc6MzY6MzIrMDA6MDCPseevAAAAKHRFWHRkYXRlOnRpbWVzdGFtcAAyMDI2LTA3LTI4VDE3OjM2OjMyKzAwOjAw2KTGcAAAAAtJREFUCNdjYMACAAAVAAEyHTlgAAAAAElFTkSuQmCC';
+  // Bytes after a PNG's IEND are ignored by the parser, but give a test its own checksum.
+  const pngBase64 = (seed) => btoa(`${atob(PNG_BASE64)}#${seed}`);
+  const gpx = (seed) =>
+    `<?xml version="1.0"?><gpx version="1.1"><!-- ${seed} --><trk><trkseg>` +
+    Array.from({ length: 40 }, (_, i) => `<trkpt lat="${46.8 + i * 0.001}" lon="9.26"/>`).join('') +
+    '</trkseg></trk></gpx>';
+
+  async function upload(args, identity = author) {
+    const { body } = await rpc(identity, 'tools/call', { name: 'upload_media', arguments: args });
+    const { result } = body;
+    return result.isError ? { error: JSON.parse(result.content[0].text).error } : { data: result.structuredContent };
+  }
+
+  it('is listed for authors but not for read-only callers', async () => {
+    const names = async (identity) => (await rpc(identity, 'tools/list')).body.result.tools.map((t) => t.name);
+    expect(await names(author)).toContain('upload_media');
+    expect(await names({ ...author, author: { ...author.author, role: 'read' } })).not.toContain('upload_media');
+  });
+
+  it('stores GPX text, audits it, and the returned URL works in a gpx shortcode', async () => {
+    const text = gpx('zürich');
+    const { data } = await upload({ filename: 'Crap Sogn Gion.gpx', alt: ' Route map ', content: text });
+    expect(data).toMatchObject({
+      filename: 'crap-sogn-gion.gpx', content_type: 'application/gpx+xml', alt: 'Route map', uploaded_by: author.author.id,
+    });
+    const object = await env.MEDIA.get(data.key);
+    expect(object.httpMetadata.contentType).toBe('application/gpx+xml');
+    expect(await object.text()).toBe(text);
+
+    const audit = await env.DB.prepare(`SELECT * FROM audit_log WHERE action = 'mcp.upload_media' AND entity_id = ?`).bind(data.key).first();
+    expect(audit).toMatchObject({ via: 'mcp', actor: author.email });
+
+    const { body } = await rpc(author, 'tools/call', {
+      name: 'create_post', arguments: { title: 'Inline GPX route', body_md: `{{gpx: ${data.url}}}` },
+    });
+    const post = await env.DB.prepare(`SELECT body_html FROM posts WHERE id = ?`).bind(body.result.structuredContent.id).first();
+    expect(post.body_html).toContain('data-track="');
+  });
+
+  it('stores a base64 PNG with its dimensions, typed from the bytes rather than the filename', async () => {
+    const { data } = await upload({ filename: 'photo.jpg', alt: 'A photo', content_base64: pngBase64('typed') });
+    expect(data).toMatchObject({ content_type: 'image/png', width: 12, height: 7 });
+  });
+
+  it('returns the existing item for bytes already in the library', async () => {
+    const first = await upload({ filename: 'one.png', alt: 'First', content_base64: pngBase64('dupe') });
+    const second = await upload({ filename: 'two.png', alt: 'Second', content_base64: pngBase64('dupe') });
+    expect(second.data).toMatchObject({ key: first.data.key, filename: 'one.png', alt: 'First' });
+  });
+
+  it.each([
+    ['missing alt', { filename: 'a.png', content_base64: PNG_BASE64 }, 'bad_request', 'alt'],
+    ['missing filename', { alt: 'x', content_base64: PNG_BASE64 }, 'bad_request', 'filename'],
+    ['no file', { filename: 'a.png', alt: 'x' }, 'bad_request', 'content'],
+    ['both content fields', { filename: 'a.png', alt: 'x', content: 'x', content_base64: PNG_BASE64 }, 'bad_request', 'content_base64'],
+    ['a non-string file', { filename: 'a.png', alt: 'x', content_base64: [1, 2] }, 'bad_request', 'content_base64'],
+    ['invalid base64', { filename: 'a.png', alt: 'x', content_base64: 'not*base64' }, 'bad_request', 'content_base64'],
+    ['a data: URL', { filename: 'a.png', alt: 'x', content_base64: `data:image/png;base64,${PNG_BASE64}` }, 'bad_request', 'content_base64'],
+    ['SVG as base64', { filename: 'a.png', alt: 'x', content_base64: btoa('<svg onload="alert(1)"/>') }, 'unsupported_media_type', 'content_base64'],
+    ['non-GPX text', { filename: 'a.gpx', alt: 'x', content: '<svg/>' }, 'unsupported_media_type', 'content'],
+    ['GPX without a .gpx filename', { filename: 'a.xml', alt: 'x', content: gpx('name') }, 'unsupported_media_type', 'filename'],
+    ['oversized text', { filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(1024 * 1024 + 1) }, 'payload_too_large', 'content'],
+    ['oversized base64', { filename: 'a.png', alt: 'x', content_base64: 'A'.repeat(1024 * 1024 * 2) }, 'payload_too_large', 'content_base64'],
+  ])('rejects %s, naming the field', async (_label, args, code, field) => {
+    expect((await upload(args)).error).toMatchObject({ code, field });
+  });
+
+  it('tells the client what to do with a file that is too large', async () => {
+    const { error } = await upload({ filename: 'a.gpx', alt: 'x', content: '<gpx>'.padEnd(1024 * 1024 + 1) });
+    expect(error.message).toContain('upload_media_from_url');
+  });
+});
+
+describe('upload_media_from_url', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fetches, stores and audits a file, and returns the existing item the second time', async () => {
+    const text = '<gpx version="1.1"><trk><trkseg><trkpt lat="46.8" lon="9.2"/></trkseg></trk></gpx>';
+    vi.stubGlobal('fetch', async () => new Response(text, { headers: { 'Content-Type': 'application/octet-stream' } }));
+    const upload = async (args) =>
+      (await rpc(author, 'tools/call', { name: 'upload_media_from_url', arguments: args })).body.result.structuredContent;
+
+    const first = await upload({ url: 'https://example.com/files/ride.gpx', alt: 'A ride' });
+    expect(first).toMatchObject({ filename: 'ride.gpx', content_type: 'application/gpx+xml', alt: 'A ride', size_bytes: text.length });
+    expect(await (await env.MEDIA.get(first.key)).text()).toBe(text);
+    const second = await upload({ url: 'https://example.com/files/again.gpx', alt: 'Again' });
+    expect(second).toMatchObject({ key: first.key, alt: 'A ride' });
+
+    const { results } = await env.DB
+      .prepare(`SELECT detail FROM audit_log WHERE action = 'mcp.upload_media_from_url' AND entity_id = ? ORDER BY rowid`)
+      .bind(first.key)
+      .all();
+    expect(results.map((row) => JSON.parse(row.detail))).toEqual([{ filename: 'ride.gpx' }, { deduped: true }]);
+  });
+});
 
 describe('list_collections', () => {
   it('is visible to every role, including read/author', async () => {

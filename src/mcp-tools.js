@@ -20,9 +20,6 @@ import { embedShortcodeReference, excerptFrom, readingMinutes, slugify, wordCoun
 import {
   getAdminPostById,
   getAdminPostBySlug,
-  getMediaByChecksum,
-  getMediaByKey,
-  insertMedia,
   insertPost,
   insertRevision,
   listAdminMedia,
@@ -35,15 +32,15 @@ import {
   uniqueSlug,
   updatePostRow,
 } from './admin-db.js';
-import { ALLOWED_TYPES, GPX_DECLARED_TYPES, MAX_UPLOAD_BYTES, mapMedia, uploadContentType } from './admin-media.js';
+import { ALLOWED_TYPES, GPX_DECLARED_TYPES, MAX_UPLOAD_BYTES, mapMedia, storeMedia, uploadContentType } from './admin-media.js';
 import { KNOWN_KEYS, writeSettings } from './admin-settings.js';
 import { can } from './auth.js';
 import { purgePostUrls } from './cache-purge.js';
 import { findCollectionByType, resolveCollections } from './collections.js';
 import { getSettings } from './db.js';
-import { buildMediaKey, detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
+import { sanitizeFilename, sniffContentType } from './media-parse.js';
 import { fetchMediaFromUrl } from './mcp-media-fetch.js';
-import { renderPostBody } from './track.js';
+import { looksLikeGpx, renderPostBody } from './track.js';
 import { VIEW_RANGES, VIEW_SORTS, firstViewDay, postViewStats, resolveViewRange, viewStats } from './views.js';
 import {
   ValidationError,
@@ -450,15 +447,28 @@ async function deletePost(args, { env, ctx, identity }) {
   return { data: { id: post.id, status: 'archived' }, audit: { action: 'mcp.delete_post', entity: 'post', entityId: post.id, detail: { title: post.title, slug: post.slug } } };
 }
 
+function requireAlt(args) {
+  if (typeof args.alt !== 'string' || !args.alt.trim()) {
+    fail('bad_request', 'alt is required — an upload with no alt text is rejected.', { field: 'alt' });
+  }
+}
+
+/** The shared tail of both upload tools: store the validated file, and shape the result and its audit entry. */
+async function storeUpload(action, { bytes, contentType, filename, alt }, { env, identity }) {
+  const { media, created } = await storeMedia(env, { bytes, contentType, filename, alt: alt.trim(), uploadedBy: identity.author.id });
+  return {
+    data: await mapMedia(env.DB, media),
+    audit: { action, entity: 'media', entityId: media.key, detail: created ? { filename } : { deduped: true } },
+  };
+}
+
 const FETCHABLE_TYPES = new Set([...ALLOWED_TYPES, ...GPX_DECLARED_TYPES]);
 
 async function uploadMediaFromUrl(args, { env, identity }) {
   requirePerm(identity, 'media.upload');
 
   if (typeof args.url !== 'string' || !args.url) fail('bad_request', 'url is required.', { field: 'url' });
-  if (typeof args.alt !== 'string' || !args.alt.trim()) {
-    fail('bad_request', 'alt is required — an upload with no alt text is rejected.', { field: 'alt' });
-  }
+  requireAlt(args);
 
   let bytes;
   let contentType;
@@ -475,24 +485,75 @@ async function uploadMediaFromUrl(args, { env, identity }) {
   contentType = uploadContentType(contentType, filename, bytes);
   if (!contentType) fail('unsupported_media_type', 'Not an allowed upload type (a GPX file needs a .gpx filename — pass "filename" if the URL has none).', { field: 'url' });
 
-  const checksum = await sha256Hex(bytes);
-  const existing = await getMediaByChecksum(env.DB, checksum);
-  if (existing) {
-    return { data: await mapMedia(env.DB, existing), audit: { action: 'mcp.upload_media_from_url', entity: 'media', entityId: existing.key, detail: { deduped: true } } };
+  return storeUpload('mcp.upload_media_from_url', { bytes, contentType, filename, alt: args.alt }, { env, identity });
+}
+
+// Inline content passes through the model as tokens, so this is far below
+// MAX_UPLOAD_BYTES: room for a long GPX track or a web-sized image.
+const MAX_INLINE_UPLOAD_BYTES = 1024 * 1024;
+
+/** The one inline payload in `args`, as bytes, plus which field it came from. */
+function inlineUploadBytes(args) {
+  for (const field of ['content', 'content_base64']) {
+    if (args[field] != null && typeof args[field] !== 'string') fail('bad_request', `${field} must be a string.`, { field });
+  }
+  if (args.content && args.content_base64) {
+    fail('bad_request', 'Pass either content or content_base64, not both.', { field: 'content_base64' });
+  }
+  if (!args.content && !args.content_base64) {
+    fail('bad_request', 'The file is required: pass content (GPX text) or content_base64 (images, PDFs).', { field: 'content' });
   }
 
-  const key = buildMediaKey(new Date(), checksum, filename);
-  const dimensions = detectDimensions(bytes, contentType) || {};
+  const field = args.content ? 'content' : 'content_base64';
+  const tooLarge = () =>
+    fail(
+      'payload_too_large',
+      `Inline uploads are capped at ${MAX_INLINE_UPLOAD_BYTES / (1024 * 1024)} MB. For a larger file (up to ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB), ` +
+        'use upload_media_from_url if it is at a public https URL, or ask a person to upload it in the admin media library.',
+      { field }
+    );
 
-  await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
-  await insertMedia(env.DB, {
-    key, filename, content_type: contentType, size_bytes: bytes.byteLength,
-    width: dimensions.width ?? null, height: dimensions.height ?? null,
-    alt: args.alt.trim(), checksum, uploaded_by: identity.author.id, created_at: nowIso(),
-  });
+  let bytes;
+  if (field === 'content') {
+    bytes = new TextEncoder().encode(args.content);
+  } else {
+    const base64 = args.content_base64.replace(/\s+/g, '');
+    if (base64.length > Math.ceil(MAX_INLINE_UPLOAD_BYTES / 3) * 4) tooLarge(); // before spending anything on decoding it
+    let binary;
+    try {
+      binary = atob(base64);
+    } catch {
+      fail('bad_request', 'content_base64 is not valid base64. Send standard base64 with no "data:" prefix.', { field });
+    }
+    bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  }
+  if (bytes.byteLength > MAX_INLINE_UPLOAD_BYTES) tooLarge();
+  return { bytes, field };
+}
 
-  const created = await getMediaByKey(env.DB, key);
-  return { data: await mapMedia(env.DB, created), audit: { action: 'mcp.upload_media_from_url', entity: 'media', entityId: key, detail: { filename } } };
+async function uploadMedia(args, { env, identity }) {
+  requirePerm(identity, 'media.upload');
+
+  if (typeof args.filename !== 'string' || !args.filename.trim()) fail('bad_request', 'filename is required.', { field: 'filename' });
+  requireAlt(args);
+  const { bytes, field } = inlineUploadBytes(args);
+
+  // Only base64 can carry a binary file intact, so text is only ever GPX.
+  const filename = sanitizeFilename(args.filename);
+  const sniffed = field === 'content_base64' ? sniffContentType(bytes) : null;
+  const contentType = uploadContentType(sniffed, filename, bytes);
+  if (!contentType) {
+    if (looksLikeGpx(bytes)) fail('unsupported_media_type', 'A GPX file needs a filename ending in .gpx.', { field: 'filename' });
+    fail(
+      'unsupported_media_type',
+      field === 'content'
+        ? 'content only accepts GPX text. Send an image or PDF as content_base64.'
+        : 'Not an allowed upload type. Allowed: JPEG, PNG, WebP, AVIF, GIF, PDF and GPX, going by the bytes rather than the filename.',
+      { field }
+    );
+  }
+
+  return storeUpload('mcp.upload_media', { bytes, contentType, filename, alt: args.alt }, { env, identity });
 }
 
 async function updateSiteSettings(args, { env, identity }) {
@@ -767,6 +828,23 @@ export const TOOLS = [
     inputSchema: { type: 'object', properties: { slug: str('Post slug.'), id: str('Post id.') } },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     handler: deletePost,
+  },
+  {
+    name: 'upload_media',
+    minRole: 'author',
+    description: (site) => `Store a file you have, or have just generated, in ${site}'s media library, sent inline: a GPX track as text in content, or an image or PDF as base64 in content_base64 (exactly one of the two). alt text is required. Capped at ${MAX_INLINE_UPLOAD_BYTES / (1024 * 1024)} MB; for a file already at a public URL, or a larger one, use upload_media_from_url. A GPX file is then embedded in a post with the {{gpx: <media url path>}} shortcode.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filename: str('Filename (required). A GPX file\'s must end in .gpx.'),
+        alt: str('Alt text (required).'),
+        content: str('The file as plain text — GPX only.'),
+        content_base64: str('The file as standard base64, with no "data:" prefix — images and PDFs.'),
+      },
+      required: ['filename', 'alt'],
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    handler: uploadMedia,
   },
   {
     name: 'upload_media_from_url',

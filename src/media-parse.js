@@ -24,13 +24,38 @@ export function sanitizeFilename(name) {
  * The R2 key a new upload gets: year/month-bucketed so the library doesn't
  * become one flat directory, content-addressed (the checksum prefix) so two
  * uploads of the same bytes never collide, filename kept for readability.
- * Shared by src/admin-media.js's direct upload and src/mcp-tools.js's
- * `upload_media_from_url` — one scheme, not two that could drift apart.
+ * Used by src/admin-media.js's `storeMedia` (every upload, REST or MCP) and
+ * src/admin-import.js — one scheme, not several that could drift apart.
  */
 export function buildMediaKey(now, checksum, filename) {
   const yyyy = now.getUTCFullYear();
   const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
   return `${yyyy}/${mm}/${checksum.slice(0, 16)}-${sanitizeFilename(filename)}`;
+}
+
+/**
+ * The content type the leading bytes say a file is, or null if they match
+ * none of the binary types an upload may be (src/admin-media.js's
+ * ALLOWED_TYPES). For uploads that arrive with no Content-Type label to go
+ * on — src/mcp-tools.js's `upload_media`. GPX isn't here: it is text, and
+ * recognised by name plus content in `uploadContentType` instead.
+ */
+export function sniffContentType(bytes) {
+  const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));
+  if (ascii(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
+  if (ascii(0, 3) === '\xff\xd8\xff') return 'image/jpeg';
+  if (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a') return 'image/gif';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  if (ascii(0, 5) === '%PDF-') return 'application/pdf';
+  if (ascii(4, 8) === 'ftyp') {
+    // ISOBMFF: a major brand at 8, a version at 12, then compatible brands
+    // to the end of the box. AVIF encoders may name `avif` in either place.
+    const boxEnd = Math.min(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0), bytes.length, 256);
+    for (let i = 8; i + 4 <= boxEnd; i += 4) {
+      if (i !== 12 && ['avif', 'avis'].includes(ascii(i, i + 4))) return 'image/avif';
+    }
+  }
+  return null;
 }
 
 function readUint16BE(view, offset) {

@@ -1144,6 +1144,7 @@ const MCP_TOOLS = [
   ['get_view_stats', 'read', 'Page views for a date range, ranked — or one page\u2019s totals and daily series.'],
   ['create_post', 'author', 'Create a post. Always a draft, whatever status is passed.'],
   ['update_post', 'author', 'Edit a post. Cannot change status. Supports optimistic concurrency.'],
+  ['upload_media', 'author', 'Store a small file sent inline: GPX text, or a base64 image or PDF. Alt text is required.'],
   ['upload_media_from_url', 'author', 'Fetch and store an image. Alt text is required.'],
   ['publish_post', 'editor', 'Publish now, or schedule for later.'],
   ['unpublish_post', 'editor', 'Return a post to draft.'],

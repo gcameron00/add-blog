@@ -222,6 +222,16 @@ instead of publishing immediately. Returns the live URL.
 **`delete_post`** *(editor)* — Soft delete to `archived`. Hard deletion is not exposed
 over MCP at all; it stays a deliberate human action in the admin UI.
 
+**`upload_media`** *(author)* — `filename`, `alt` (both required), and exactly one of
+`content` (plain text, GPX only) or `content_base64` (standard base64, for images and
+PDFs). For a file the client has locally or has just generated. There is no
+`Content-Type` header to go on, so the type is worked out from the bytes; a GPX file
+also needs a `.gpx` filename. Capped at 2 MB, because inline content passes through the
+model: anything larger goes through `upload_media_from_url` or the admin media library.
+Returns the same item as `upload_media_from_url`, so a GPX file's `url` can go straight
+into `{{gpx: …}}`. For both tools, uploading bytes that are already in the library
+returns the existing item, with its original filename and alt text.
+
 **`upload_media_from_url`** *(author)* — `url`, `alt` (required — an upload with no alt
 text is rejected), optional `filename`. The Worker fetches, validates content type and
 size, stores in R2, and returns the key and public URL. It accepts images, PDFs and GPX
@@ -275,6 +285,7 @@ read:
 | `publish_post` | | | ✓ | |
 | `unpublish_post` | | | ✓ | |
 | `delete_post` | | ✓ | ✓ | |
+| `upload_media` | | | ✓ | |
 | `upload_media_from_url` | | | | ✓ |
 | `update_site_settings` | | | ✓ | |
 

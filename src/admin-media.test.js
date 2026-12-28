@@ -173,6 +173,23 @@ describe('POST /api/admin/media', () => {
     expect(rows.n).toBe(1);
   });
 
+  it('reports a photo that contains its location, on upload and in the library, and stores it unchanged', async () => {
+    const tiff = 'MM\0*\0\0\0\x08\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0\0\x01\0\x02\0\x05\0\0\0\x03\0\0\0\0\0\0\0\0';
+    const jpeg = `\xff\xd8\xff\xe1\0${String.fromCharCode(8 + tiff.length)}Exif\0\0${tiff}\xff\xda\0\x02pixels\xff\xd9`;
+    const bytes = Uint8Array.from(jpeg, (c) => c.charCodeAt(0));
+    const { data } = await (await upload(owner, { file: new File([bytes], 'geotagged.jpg', { type: 'image/jpeg' }) })).json();
+    expect(data.has_location).toBe(true);
+    expect(new Uint8Array(await (await env.MEDIA.get(data.key)).arrayBuffer())).toEqual(bytes);
+
+    const plain = await (await upload(owner, { file: pngFile('no-location.png') })).json();
+    expect(plain.data.has_location).toBe(false);
+
+    const list = async () => (await (await callMedia(owner, jsonReq('GET', '/api/admin/media?q=geotagged'))).json()).data[0];
+    expect((await list()).has_location).toBe(true);
+    await env.DB.prepare(`UPDATE media SET has_location = NULL WHERE key = ?`).bind(data.key).run();
+    expect((await list()).has_location).toBeNull();
+  });
+
   it('lets an author-role identity upload', async () => {
     const res = await upload(author, { file: pngFile('author-upload.png'), alt: 'x' });
     expect(res.status).toBe(201);

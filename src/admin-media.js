@@ -32,6 +32,7 @@ import {
 import { apiError, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
 import { buildMediaKey, detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
+import { hasLocation } from './photo-location.js';
 import { GPX_CONTENT_TYPE, looksLikeGpx } from './track.js';
 
 // Exported so src/mcp-tools.js's `upload_media_from_url` validates a fetched
@@ -78,6 +79,7 @@ export async function mapMedia(db, row) {
     width: row.width,
     height: row.height,
     alt: row.alt,
+    has_location: row.has_location === null ? null : Boolean(row.has_location), // null: never checked
     checksum: row.checksum,
     uploaded_by: row.uploaded_by,
     created_at: row.created_at,
@@ -110,6 +112,7 @@ export async function storeMedia(env, { bytes, contentType, filename, alt, uploa
     width: dimensions.width ?? null,
     height: dimensions.height ?? null,
     alt,
+    has_location: hasLocation(bytes),
     checksum,
     uploaded_by: uploadedBy,
     created_at: now.toISOString(),

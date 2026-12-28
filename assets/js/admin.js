@@ -753,6 +753,9 @@ async function initMedia() {
                 }),
               ]),
               !item.alt && !isGpx ? el('div', { class: 'field__error', text: 'Missing alt text' }) : null,
+              item.has_location
+                ? el('div', { class: 'field__error', text: 'Contains location', title: 'This photo\u2019s file says where it was taken. Anyone who downloads it can read that.' })
+                : null,
             ]),
           ])
         );
@@ -790,16 +793,24 @@ function initUpload(onUploaded) {
 
     fileInput.disabled = true;
     let succeeded = 0;
+    const located = [];
     for (const [i, file] of files.entries()) {
       status.textContent = files.length > 1 ? `Uploading ${i + 1} of ${files.length}…` : `Uploading ${file.name}…`;
       try {
-        await api.uploadMedia(file);
+        const { data } = await api.uploadMedia(file);
         succeeded += 1;
+        if (data.has_location) located.push(file.name);
       } catch (error) {
         toast(`${file.name}: ${error.message || 'Upload failed'}`, 'error');
       }
     }
-    status.textContent = '';
+    // Stays until the next upload, unlike a toast: it may need acting on.
+    clear(status);
+    if (located.length) {
+      status.append(el('span', { class: 'field__error', text:
+        `Uploaded, but the location where it was taken is included in: ${located.join(', ')}. ` +
+        'Anyone who downloads the photo can read it. To avoid that, delete it here and upload a copy without location.' }));
+    }
     fileInput.value = '';
     fileInput.disabled = false;
 

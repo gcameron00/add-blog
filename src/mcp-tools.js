@@ -598,6 +598,10 @@ const SHORTCODE_HINT = `Embed shortcodes, one per line: ${embedShortcodeReferenc
  */
 const SLUG_PATTERN = '^[a-z0-9]+(-[a-z0-9]+)*$';
 const BASE_PATH_PATTERN = '^/[a-z0-9]+(-[a-z0-9]+)*$';
+// Shared by both upload tools' descriptions.
+const LOCATION_NOTE =
+  'If the result has has_location: true, the file says where the photo was taken and anyone who downloads it can read that — tell the user.';
+
 const COLLECTIONS_SCHEMA = {
   type: 'array',
   maxItems: 10,
@@ -832,7 +836,7 @@ export const TOOLS = [
   {
     name: 'upload_media',
     minRole: 'author',
-    description: (site) => `Store a file you have, or have just generated, in ${site}'s media library, sent inline: a GPX track as text in content, or an image or PDF as base64 in content_base64 (exactly one of the two). alt text is required. Capped at ${MAX_INLINE_UPLOAD_BYTES / (1024 * 1024)} MB; for a file already at a public URL, or a larger one, use upload_media_from_url. A GPX file is then embedded in a post with the {{gpx: <media url path>}} shortcode.`,
+    description: (site) => `Store a file you have, or have just generated, in ${site}'s media library, sent inline: a GPX track as text in content, or an image or PDF as base64 in content_base64 (exactly one of the two). alt text is required. Capped at ${MAX_INLINE_UPLOAD_BYTES / (1024 * 1024)} MB; for a file already at a public URL, or a larger one, use upload_media_from_url. A GPX file is then embedded in a post with the {{gpx: <media url path>}} shortcode. ${LOCATION_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -849,7 +853,7 @@ export const TOOLS = [
   {
     name: 'upload_media_from_url',
     minRole: 'author',
-    description: (site) => `Fetch an image, PDF or GPX track from a URL and store it in ${site}'s media library. alt text is required. Only https URLs are fetched. A GPX file is then embedded in a post with the {{gpx: <media url path>}} shortcode.`,
+    description: (site) => `Fetch an image, PDF or GPX track from a URL and store it in ${site}'s media library. alt text is required. Only https URLs are fetched. A GPX file is then embedded in a post with the {{gpx: <media url path>}} shortcode. ${LOCATION_NOTE}`,
     inputSchema: {
       type: 'object',
       properties: { url: str('https:// URL to fetch (required).'), alt: str('Alt text (required).'), filename: str('Filename — derived from the URL if omitted.') },

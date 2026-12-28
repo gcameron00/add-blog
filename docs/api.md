@@ -334,6 +334,11 @@ except AVIF, detected dimensions — AVIF's live in a nested box structure insid
 file that isn't parsed yet, so those uploads store with `width`/`height` as `null`
 rather than a guess.
 
+`has_location` on a media item says whether the image's own metadata (EXIF or XMP, in
+JPEG, PNG or WebP) includes where it was taken. Files are stored and served unchanged, so
+a reader could extract it; the media library flags it and warns on upload. `null` means
+never checked: uploaded before `migrations/0010_media_has_location.sql`.
+
 ### Settings, authors, and operations
 
 | Method | Path | Purpose |

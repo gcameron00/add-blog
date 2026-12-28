@@ -30,6 +30,7 @@ import { writeAuditLog } from './audit.js';
 import { htmlToMarkdown } from './import-html-to-md.js';
 import { parseWxr } from './import-wxr.js';
 import { buildMediaKey, detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
+import { hasLocation } from './photo-location.js';
 import { fetchMediaFromUrl } from './mcp-media-fetch.js';
 import { validateBodyMd } from './validate.js';
 
@@ -252,6 +253,7 @@ async function storeAttachmentBytes(att, bytes, contentType, { db, mediaBucket, 
     width: dimensions.width ?? null,
     height: dimensions.height ?? null,
     alt: att.alt,
+    has_location: hasLocation(bytes),
     checksum,
     uploaded_by: identity.author.id,
     created_at: now.toISOString(),

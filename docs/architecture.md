@@ -444,6 +444,16 @@ minutes, never permanent staleness.
 > `site_title` change reaches them within the hour via the same `s-maxage`/
 > `stale-while-revalidate` backstop rather than an active purge.
 
+> **Built (2026-12-29):** the purge now lives in `updateSettings`
+> (`src/admin-settings.js`), which `PUT /settings` and MCP's `update_site_settings` both
+> call, and runs when any `BRANDING_KEYS` setting changes. `purgeBrandedPages` also covers
+> each collection's index page, `/site.webmanifest`, the feeds and the sitemap. It's still
+> limited to the data centre that handled the request, and an MCP client's requests may
+> come from a different part of the world than the site's readers.
+> `src/edge-cache.js` also keeps each handler's own `Cache-Control` with the stored copy
+> and restores it on a hit, because Cloudflare applies the zone's Browser Cache TTL
+> (4 hours by default) to what the Cache API returns.
+
 ---
 
 ## 6. Security model

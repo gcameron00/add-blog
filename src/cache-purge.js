@@ -41,14 +41,17 @@ export async function purgePostUrls(publicOrigin, { slug, previousSlug, tags = [
 }
 
 /**
- * Purges the shared static pages a site_title/site_description change shows
- * up on (src/site-template.js's branding pass). Post permalinks aren't
- * enumerable here the way a single post's own purge is — they rely on the
- * existing short s-maxage/stale-while-revalidate window to pick up a rename
- * within the hour, same tradeoff docs/architecture.md §5 already accepts for
- * filtered API variants.
+ * Purges the URLs a branding setting (src/admin-settings.js's BRANDING_KEYS)
+ * shows up on that can be listed: the shared pages, each collection's index
+ * page, the web app manifest, and the feeds and sitemap. Post and item
+ * permalinks aren't enumerable here the way a single post's own purge is —
+ * they rely on the existing short s-maxage/stale-while-revalidate window to
+ * pick up a rename within the hour, same tradeoff docs/architecture.md §5
+ * already accepts for filtered API variants.
  */
-export async function purgeBrandedPages(publicOrigin) {
-  const urls = [`${publicOrigin}/`, `${publicOrigin}/archive/`, `${publicOrigin}/tags/`, `${publicOrigin}/about/`];
-  await Promise.all(urls.map((url) => caches.default.delete(url).catch(() => false)));
+export async function purgeBrandedPages(publicOrigin, { collectionPaths = [] } = {}) {
+  const paths = new Set(['/', '/archive/', '/tags/', '/site.webmanifest', '/feed.xml', '/atom.xml', '/sitemap.xml']);
+  // Served at both forms, so cached under both.
+  for (const path of ['/about', ...collectionPaths]) paths.add(path).add(`${path}/`);
+  await Promise.all([...paths].map((path) => caches.default.delete(`${publicOrigin}${path}`).catch(() => false)));
 }

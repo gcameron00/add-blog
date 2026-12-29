@@ -42,6 +42,22 @@ describe('edge cache', () => {
     expect(await second.text()).toBe(firstBody);
   });
 
+  it("sends the handler's own Cache-Control on a hit, even if the cache rewrote it", async () => {
+    const href = url(`/posts/${SLUG}`);
+    const first = await fetchWithCache(href);
+    // What Cloudflare's Browser Cache TTL does to a stored copy.
+    const stored = await caches.default.match(href);
+    const rewritten = new Response(stored.body, stored);
+    rewritten.headers.set('Cache-Control', 'public, max-age=14400, s-maxage=3600');
+    await caches.default.put(href, rewritten);
+
+    const hit = await fetchWithCache(href);
+    expect(hit.headers.get('X-Edge-Cache')).toBe('HIT');
+    expect(hit.headers.get('Cache-Control')).toBe(first.headers.get('Cache-Control'));
+    expect(hit.headers.get('X-Edge-Original-Cache-Control')).toBeNull();
+    expect(first.headers.get('X-Edge-Original-Cache-Control')).toBeNull();
+  });
+
   it('still sends the security headers on a cached copy', async () => {
     await fetchWithCache(url(`/posts/${SLUG}`));
     const hit = await fetchWithCache(url(`/posts/${SLUG}`));

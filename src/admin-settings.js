@@ -17,6 +17,7 @@ import { readJsonBody, requirePermission, requireSameOrigin, withErrors } from '
 import { writeAuditLog } from './audit.js';
 import { ValidationError, validateNavConfig, validateAboutContent, validateCollections } from './validate.js';
 import { purgeBrandedPages } from './cache-purge.js';
+import { resolveCollections } from './collections.js';
 
 // Keys src/site-template.js's applySiteBranding/applyHomeMeta actually
 // render — the only ones where a stale edge-cached page is visibly wrong.
@@ -63,12 +64,26 @@ export const KNOWN_KEYS = new Set([
 ]);
 
 /**
- * Validates and writes a partial settings update, shared by the REST route
- * below and src/mcp-tools.js's `update_site_settings` — the permission check
- * and the audit-log `via` differ per caller, so those stay with the caller
- * rather than living in here.
+ * Validates and writes a partial settings update, then purges the pages it
+ * shows up on if it changed a branding key. Shared by the REST route below
+ * and src/mcp-tools.js's `update_site_settings`, so neither can skip the
+ * purge — the permission check and the audit-log `via` differ per caller, so
+ * those stay with the caller rather than living in here.
  */
-export async function writeSettings(db, input) {
+export async function updateSettings(env, ctx, input) {
+  const branding = Object.keys(input).some((key) => BRANDING_KEYS.has(key));
+  // A collection that's being moved or removed has a cached index page too.
+  const before = 'collections' in input ? await getSettings(env.DB) : {};
+  const updated = await writeSettings(env.DB, input);
+  if (branding) {
+    const collectionPaths = [...resolveCollections(before), ...resolveCollections(updated)]
+      .map((collection) => String(collection.base_path).replace(/\/+$/, ''));
+    ctx.waitUntil(purgeBrandedPages(`https://${env.PUBLIC_HOST}`, { collectionPaths }));
+  }
+  return updated;
+}
+
+async function writeSettings(db, input) {
   const unknown = Object.keys(input).find((key) => !KNOWN_KEYS.has(key));
   if (unknown) throw new ValidationError(`Unknown setting key: "${unknown}".`, unknown);
 
@@ -97,14 +112,11 @@ export async function writeSettings(db, input) {
 async function putSettings(request, env, ctx, identity) {
   requirePermission(identity, 'settings.manage');
   const input = await readJsonBody(request);
-  const updated = await writeSettings(env.DB, input);
+  const updated = await updateSettings(env, ctx, input);
   if (Object.keys(input).length) {
     await writeAuditLog(env.DB, {
       actor: identity.email, via: 'ui', action: 'settings.update', entity: 'settings', detail: { keys: Object.keys(input) },
     });
-    if (Object.keys(input).some((key) => BRANDING_KEYS.has(key))) {
-      ctx.waitUntil(purgeBrandedPages(`https://${env.PUBLIC_HOST}`));
-    }
   }
   return Response.json({ data: updated });
 }

@@ -28,6 +28,12 @@ const IGNORED_PARAMS = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|ig
 
 export const EDGE_CACHE_HEADER = 'X-Edge-Cache';
 
+// The handler's own Cache-Control, kept beside the stored copy. Cloudflare
+// applies the zone's Browser Cache TTL (4 hours by default) to what the Cache
+// API returns, raising a page's `max-age=60` to 14400 — so a returning visitor
+// could keep an old page for hours after a purge. Never sent to the browser.
+const ORIGINAL_CACHE_CONTROL = 'X-Edge-Original-Cache-Control';
+
 /** Off only when explicitly disabled (vitest.config.js does, so routing tests never see a cached copy). */
 export function edgeCacheEnabled(env) {
   return env.EDGE_CACHE !== 'off' && typeof caches !== 'undefined';
@@ -68,6 +74,9 @@ export function isEdgeCacheable(response) {
 function withCacheStatus(response, status) {
   const headers = new Headers(response.headers);
   headers.set(EDGE_CACHE_HEADER, status);
+  const original = headers.get(ORIGINAL_CACHE_CONTROL);
+  if (original) headers.set('Cache-Control', original);
+  headers.delete(ORIGINAL_CACHE_CONTROL);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -92,7 +101,9 @@ export async function matchEdgeCache(request) {
  */
 export function storeInEdgeCache(request, response, ctx) {
   if (!isEdgeCacheable(response)) return response;
-  const put = caches.default.put(edgeCacheKey(request), response.clone()).catch(() => {});
+  const copy = new Response(response.clone().body, response);
+  copy.headers.set(ORIGINAL_CACHE_CONTROL, response.headers.get('Cache-Control'));
+  const put = caches.default.put(edgeCacheKey(request), copy).catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(put);
   return withCacheStatus(response, 'MISS');
 }

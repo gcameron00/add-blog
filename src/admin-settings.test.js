@@ -2,6 +2,7 @@ import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:
 import { describe, expect, it } from 'vitest';
 import { resolveAuthor } from './auth.js';
 import { handleSettingsApi } from './admin-settings.js';
+import { handleMcp } from './mcp.js';
 
 const ADMIN_HOST = 'blog-admin.mysite.com';
 
@@ -143,14 +144,58 @@ describe('PUT /api/admin/settings', () => {
       const res = await call(editor, 'PUT', { body: { collections: [PROJECT_COLLECTION] } });
       expect(res.status).toBe(403);
     });
+  });
+});
 
-    it('purges the branded static pages on change, same as nav_config', async () => {
-      const owner = await identityFor('grant@mysite.com');
-      const res = await call(owner, 'PUT', { body: { collections: [PROJECT_COLLECTION] } });
-      expect(res.status).toBe(200);
-      // BRANDING_KEYS purge is best-effort/fire-and-forget (ctx.waitUntil) —
-      // asserting the write itself succeeded is the meaningful part here;
-      // the purge call site is covered structurally, not by observing cache state.
+describe('cache purge after a settings change (#74)', () => {
+  const PUBLIC_HOST = 'purge.mysite.com';
+  const purgeEnv = { ...env, PUBLIC_HOST };
+  const COLLECTION = {
+    type: 'route', label: 'Route', label_plural: 'Routes', base_path: '/routes', index_title: 'Routes', layout: 'grid',
+    in_feed: false, in_sitemap: true, nav: { header: true, footer: false }, fields: [],
+  };
+  const BRANDED = [
+    '/', '/archive/', '/tags/', '/about', '/about/', '/routes', '/routes/', '/site.webmanifest', '/feed.xml', '/atom.xml', '/sitemap.xml',
+  ];
+
+  const viaAdmin = (identity, input, ctx) => {
+    const { request, url } = req('PUT', { body: input });
+    return handleSettingsApi(request, url, { env: purgeEnv, ctx, identity });
+  };
+  const viaMcp = (identity, input, ctx) => {
+    const url = new URL(`https://${ADMIN_HOST}/mcp`);
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'update_site_settings', arguments: input } });
+    const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    return handleMcp(request, url, { env: purgeEnv, ctx, identity });
+  };
+
+  /** Caches every branded URL, applies `input`, and returns the paths still cached. */
+  async function stillCached(send, input) {
+    const href = (path) => `https://${PUBLIC_HOST}${path}`;
+    await Promise.all(BRANDED.map((path) =>
+      caches.default.put(href(path), new Response('old', { headers: { 'Cache-Control': 'public, s-maxage=3600' } }))));
+    const ctx = createExecutionContext();
+    const res = await send(await identityFor('grant@mysite.com'), input, ctx);
+    expect(res.status).toBe(200);
+    expect((await res.json()).result?.isError).toBeFalsy();
+    await waitOnExecutionContext(ctx);
+    const left = await Promise.all(BRANDED.map(async (path) => ((await caches.default.match(href(path))) ? path : null)));
+    return left.filter(Boolean);
+  }
+
+  describe.each([['the admin', viaAdmin], ['MCP', viaMcp]])('through %s', (_, send) => {
+    it('clears every listed page, collection indexes included, for a branding key', async () => {
+      await stillCached(send, { collections: [COLLECTION] });
+      expect(await stillCached(send, { site_icon_key: '2026/12/abc-icon.png' })).toEqual([]);
+    });
+
+    it("clears a removed collection's old index page", async () => {
+      await stillCached(send, { collections: [COLLECTION] });
+      expect(await stillCached(send, { collections: [] })).toEqual([]);
+    });
+
+    it('clears nothing for any other key', async () => {
+      expect(await stillCached(send, { style_guide: 'Short sentences.' })).toEqual(BRANDED);
     });
   });
 });

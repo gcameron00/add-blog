@@ -34,7 +34,7 @@ import {
   updatePostRow,
 } from './admin-db.js';
 import { ALLOWED_TYPES, GPX_DECLARED_TYPES, MAX_UPLOAD_BYTES, mapMedia, storeMedia, uploadContentType } from './admin-media.js';
-import { KNOWN_KEYS, writeSettings } from './admin-settings.js';
+import { KNOWN_KEYS, updateSettings } from './admin-settings.js';
 import { can } from './auth.js';
 import { purgePostUrls } from './cache-purge.js';
 import { findCollectionByType, resolveCollections } from './collections.js';
@@ -557,9 +557,9 @@ async function uploadMedia(args, { env, identity }) {
   return storeUpload('mcp.upload_media', { bytes, contentType, filename, alt: args.alt }, { env, identity });
 }
 
-async function updateSiteSettings(args, { env, identity }) {
+async function updateSiteSettings(args, { env, ctx, identity }) {
   requirePerm(identity, 'settings.manage');
-  const data = await writeSettings(env.DB, args || {});
+  const data = await updateSettings(env, ctx, args || {});
   return { data, audit: { action: 'mcp.update_site_settings', entity: 'settings', detail: { keys: Object.keys(args || {}) } } };
 }
 

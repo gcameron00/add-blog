@@ -558,6 +558,9 @@ a.tag:hover {
 
 /* Route maps — the `{{gpx: …}}` shortcode (assets/js/track-map.js). */
 .track-map {
+  /* Keeps Leaflet's z-indexes (up to 1000) inside the map, so it scrolls
+     behind the sticky .site-header rather than over it. */
+  isolation: isolate;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;

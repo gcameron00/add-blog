@@ -43,9 +43,15 @@ deletes it when the PR closes. PRs from forks and Dependabot get none, because t
 read the secrets. It migrates the preview database, then runs
 `wrangler preview --env blogtest`. All previews share one database and bucket
 (`blogtest-blog-preview`, `blogtest-blog-media-preview`), separate from `blogtest`'s own,
-so a branch's migration affects every other preview, and stays after the PR closes. Their Access application covers the
-whole hostname, public pages included. See [architecture.md](architecture.md)'s
-"Preview mode" for how one hostname serves both surfaces.
+so a branch's migration affects every other preview, and stays after the PR closes. See
+[architecture.md](architecture.md)'s "Preview mode" for how one hostname serves both surfaces.
+
+**`blogtest` is private, live site included.** Its Access application
+"blogtest-blog - Cloudflare Workers" is set to all traffic, so `blogtest.gcameron.com`
+and every preview need a login. Edit that application rather than recreating it: its AUD
+is the previews' `ACCESS_AUD`. `blogtest-admin.gcameron.com` keeps its own application,
+which takes precedence there and which the live `ACCESS_AUD` and the MCP connector rely
+on. Anything a signed-out visitor sees can only be checked on the other sites.
 
 `main = "src/index.js"` is set as of Phase 2, so every push deploys the hostname
 router — see `wrangler.toml` for the current site list and

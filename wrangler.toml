@@ -148,8 +148,8 @@ crons = ["*/5 * * * *"]
 # wrangler.preview-migrations.toml, and the two must match.
 [env.blogtest.previews.vars]
 PREVIEW_MODE = "on"
-# The "blogtest-blog - Cloudflare Workers" Access application, which covers every
-# preview of this Worker. Not the same one as blogtest-admin above.
+# The "blogtest-blog - Cloudflare Workers" Access application, which covers
+# blogtest.gcameron.com and every preview. Not the same one as blogtest-admin above.
 ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
 ACCESS_AUD = "edccffc8dbff48b2d886cc3cdbf6d7417a480cac0953043d09e205c523d377d6"
 

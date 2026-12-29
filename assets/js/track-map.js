@@ -73,7 +73,9 @@ function drawTrackMap(L, figure) {
   canvas.className = 'track-map__canvas';
   canvas.setAttribute('role', 'region');
   canvas.setAttribute('aria-label', `Route map (${publisher.label})`);
-  figure.replaceChildren(canvas);
+  // Replaces only the fallback text — a "Download GPX" link stays, under the map.
+  figure.querySelector('.track-map__fallback')?.remove();
+  figure.prepend(canvas);
   figure.dataset.hydrated = '';
 
   // Scroll-wheel zoom stays off until the reader engages with the map, so

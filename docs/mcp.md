@@ -195,7 +195,7 @@ the track is inside Switzerland, otherwise OpenTopoMap), `swisstopo` or `opentop
 OpenTopoMap, and quietly falls back to the publisher's first style if it doesn't match
 the publisher. `trim` (metres, 0–2000, default 200) hides that much of each end of the
 track, so it doesn't show where a ride starts or finishes, such as someone's home. An
-unknown option, publisher or out-of-range `trim` leaves the line as plain text, like
+unknown option or publisher, a bad `download` or an out-of-range `trim` leaves the line as plain text, like
 any other malformed shortcode. The publishers and styles live in
 `assets/js/track-publishers.js`.
 
@@ -206,6 +206,16 @@ path never reaches published HTML, and `/media/` refuses to serve GPX files at a
 the untrimmed original can't be downloaded. `assets/js/track-map.js` draws the stored
 track with Leaflet, loaded from jsdelivr only on pages that have a map. Changing a
 post's trim or a GPX file's contents takes effect on the post's next save.
+
+`download` is `no` (the default) or `yes`, which adds a "Download GPX" link under the
+map. The link is `?gpx=<n>` on the post's own URL, where `n` is the map's position among
+the post's maps. The Worker builds the file from the original on each request: the
+map's own `trim`, but not its simplification, and only the track's name (the post's
+title if it has none), coordinates and elevation. No timestamps, heart rate, other
+extensions, waypoints or author details are copied. It's named after the post's slug.
+Nothing is stored and the response is `no-store`, so the download stops working as soon
+as the post is unpublished or the option is removed. Drafts have no download, and the
+link in the editor's preview does nothing.
 
 **`update_post`** *(author for own posts, editor for any)* — `id` or `slug` required,
 plus any subset of the mutable fields, including `type_fields`. Supports

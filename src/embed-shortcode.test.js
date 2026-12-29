@@ -128,6 +128,11 @@ describe('gpx shortcode', () => {
     expect(html).toContain('data-trim="200"');
   });
 
+  it('marks the placeholder only for download=yes', () => {
+    expect(renderMarkdown(`{{gpx: ${PATH} | download=yes}}`)).toContain('data-trim="200" data-download="yes">');
+    expect(renderMarkdown(`{{gpx: ${PATH} | download=no}}`)).toBe(renderMarkdown(`{{gpx: ${PATH}}}`));
+  });
+
   it('parses options in any order, case-insensitively, with loose spacing', () => {
     const html = renderMarkdown(`{{gpx: ${PATH} |TRIM=100|  style = Winter | publisher=swisstopo }}`);
     expect(html).toContain('data-publisher="swisstopo"');
@@ -144,6 +149,7 @@ describe('gpx shortcode', () => {
     ['an unknown option', `{{gpx: ${PATH} | colour=red}}`],
     ['a trim over the maximum', `{{gpx: ${PATH} | trim=5000}}`],
     ['a non-numeric trim', `{{gpx: ${PATH} | trim=-5}}`],
+    ['a bad download value', `{{gpx: ${PATH} | download=maybe}}`],
     ['a repeated option', `{{gpx: ${PATH} | trim=0 | trim=1}}`],
     ['an option with no value', `{{gpx: ${PATH} | trim}}`],
     ['an off-site URL', '{{gpx: https://example.com/ride.gpx}}'],
@@ -162,6 +168,7 @@ describe('gpx shortcode', () => {
     expect(ref).toContain('{{gpx: <path>}}');
     expect(ref).toContain('publisher=auto|swisstopo|opentopomap');
     expect(ref).toContain('trim=');
+    expect(ref).toContain('download=yes|no');
   });
 
   it('does not add an iframe origin', () => {

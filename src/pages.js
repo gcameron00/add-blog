@@ -13,6 +13,7 @@
 import { getPublishedItemBySlug, getPublishedPostBySlug, getSettings, listPublishedItems } from './db.js';
 import { escapeHtml, renderMarkdown } from '../assets/js/markdown.js';
 import { safeDecode } from './safe-decode.js';
+import { trackDownload } from './track.js';
 import { applySiteBranding, applyHomeMeta, applyImageMeta, isFeatureEnabled } from './site-template.js';
 import { collectionTitle, findCollectionByLegacyPath, findCollectionByPath, renderCollectionIndex, renderCollectionItem, resolveCollections } from './collections.js';
 
@@ -112,6 +113,8 @@ export async function handlePostPage(request, url, env) {
   // path in the browser and would throw on it too.
   if (slug === null) return new Response('Not found', { status: 404 });
   const [post, settings] = await Promise.all([getPublishedPostBySlug(env.DB, slug), getSettings(env.DB)]);
+  const download = await trackDownload(url, post, env);
+  if (download) return download;
   const siteTitle = settings.site_title || 'The add-blog Journal';
 
   const shellRequest = new Request(new URL('/post/', url), request);
@@ -229,6 +232,8 @@ export async function handleCollectionItemPage(request, url, env) {
   if (slug === null) return new Response('Not found', { status: 404 });
   const siteTitle = settings.site_title || 'The add-blog Journal';
   const item = await getPublishedItemBySlug(env.DB, collection.type, slug);
+  const download = await trackDownload(url, item, env);
+  if (download) return download;
 
   const shellRequest = new Request(new URL('/collection-item/', url), request);
   const shellResponse = await env.ASSETS.fetch(shellRequest);

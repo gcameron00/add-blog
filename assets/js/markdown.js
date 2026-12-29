@@ -123,10 +123,11 @@ const EMBED_PROVIDERS = {
       `publisher=auto|${Object.keys(TRACK_PUBLISHERS).join('|')} (default auto: swisstopo inside Switzerland, else ${FALLBACK_PUBLISHER})`,
       `style=${Object.entries(TRACK_PUBLISHERS).map(([name, { styles }]) => `${Object.keys(styles).join('|')} (${name})`).join(' or ')}`,
       `trim=<metres hidden at each end, 0-${MAX_TRIM_METRES}, default ${DEFAULT_TRIM_METRES}>`,
+      'download=yes|no (default no: yes adds a "Download GPX" link serving a copy with the same trim and only the track name, coordinates and elevation)',
     ],
     parseOptions: parseTrackOptions,
-    render: (path, { publisher, style, trim }) =>
-      `<figure class="track-map" data-track-src="${escapeHtml(path)}" data-publisher="${publisher}" data-style="${style}" data-trim="${trim}">` +
+    render: (path, { publisher, style, trim, download }) =>
+      `<figure class="track-map" data-track-src="${escapeHtml(path)}" data-publisher="${publisher}" data-style="${style}" data-trim="${trim}"${download ? ' data-download="yes"' : ''}>` +
       '<p class="track-map__fallback">Route map — open this post on the website to see it.</p></figure>',
   },
 };
@@ -142,13 +143,13 @@ function renderIframe(src, { height = DEFAULT_EMBED_HEIGHT, themeParam } = {}) {
 /**
  * Validates a `{{gpx: …}}` shortcode's options. Returns null — "not a
  * shortcode, leave the line as text" — for an unknown key, an unknown
- * publisher or a bad trim, so a typo is visible in the preview rather than
+ * publisher, or a bad trim or download, so a typo is visible in the preview rather than
  * silently ignored. An unknown *style* is kept as written: whether it's
  * valid depends on the publisher, which for `auto` isn't known until the
  * track is read, so src/track.js falls back to the publisher's default then.
  */
 function parseTrackOptions(options) {
-  const out = { publisher: 'auto', style: '', trim: DEFAULT_TRIM_METRES };
+  const out = { publisher: 'auto', style: '', trim: DEFAULT_TRIM_METRES, download: false };
   for (const [key, value] of Object.entries(options)) {
     if (key === 'publisher') {
       if (value !== 'auto' && !Object.hasOwn(TRACK_PUBLISHERS, value)) return null;
@@ -159,6 +160,9 @@ function parseTrackOptions(options) {
     } else if (key === 'trim') {
       if (!/^\d{1,4}$/.test(value) || Number(value) > MAX_TRIM_METRES) return null;
       out.trim = Number(value);
+    } else if (key === 'download') {
+      if (value !== 'yes' && value !== 'no') return null;
+      out.download = value === 'yes';
     } else {
       return null;
     }

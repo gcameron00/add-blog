@@ -26,12 +26,16 @@ for `gcameron` already done; repeat it for each new one.
 
 ## What deploys today
 
-`.github/workflows/deploy.yml` runs on every push to `main`, once per entry in its
-`site` matrix. For each site it first runs `wrangler d1 migrations apply DB --env <site>
+`.github/workflows/deploy.yml` runs on every push to `main`. It runs the tests first
+(`test.yml`); if they fail, nothing is migrated or deployed on any site. It then runs
+once per entry in its `site` matrix. For each site it first runs `wrangler d1 migrations apply DB --env <site>
 --remote` — applying any `migrations/NNNN_*.sql` that site's D1 hasn't had yet — then
 `wrangler deploy --env <site>`. If a migration fails, that site's deploy is skipped and
 its previous Worker version keeps serving. It skips cleanly if `CLOUDFLARE_API_TOKEN`
 and `CLOUDFLARE_ACCOUNT_ID` are not set as repository secrets.
+
+Sites answer only on their custom domains: `workers_dev` and `preview_urls` are both
+`false` in `wrangler.toml`, for every site.
 
 `main = "src/index.js"` is set as of Phase 2, so every push deploys the hostname
 router — see `wrangler.toml` for the current site list and

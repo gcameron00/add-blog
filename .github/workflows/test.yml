@@ -1,9 +1,10 @@
 name: Test
 
+# Pushes to main run this through deploy.yml, which calls it and waits for it
+# to pass before deploying — so there is no separate push trigger here.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 jobs:
   test:

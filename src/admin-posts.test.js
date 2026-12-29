@@ -475,3 +475,41 @@ describe('post_type / type_fields', () => {
     expect(allList.data.some((p) => p.post_type === 'project')).toBe(true);
   });
 });
+
+describe('excerpts when the body changes (#82)', () => {
+  const GPX = '{{gpx: /media/2026/12/0123456789abcdef-lake.gpx | trim=0}}';
+  const patch = async (post, body) => (await (await call(owner, 'PATCH', `/api/admin/posts/${post.id}`, { body })).json()).data;
+
+  it('keeps a hand-written excerpt when only the body is sent', async () => {
+    const post = await createPost(owner, { body_md: `One lap.\n\n${GPX}`, excerpt: 'Written by hand.' });
+    expect((await patch(post, { body_md: 'Two laps.' })).excerpt).toBe('Written by hand.');
+  });
+
+  it('regenerates a generated excerpt, and any excerpt sent empty', async () => {
+    const post = await createPost(owner, { body_md: 'One lap.' });
+    expect((await patch(post, { body_md: 'Two laps.' })).excerpt).toBe('Two laps.');
+    expect((await patch(post, { excerpt: 'By hand.' })).excerpt).toBe('By hand.');
+    expect((await patch(post, { body_md: 'Three laps.', excerpt: '' })).excerpt).toBe('Three laps.');
+    await patch(post, { excerpt: 'By hand.' });
+    expect((await patch(post, { excerpt: ' ' })).excerpt).toBe('Three laps.');
+  });
+
+  it('leaves shortcodes out, and still recognises an excerpt generated when they were included', async () => {
+    const post = await createPost(owner, { body_md: `One lap.\n\n${GPX}\n\nDone.` });
+    expect(post.excerpt).toBe('One lap. Done.');
+    expect(post.word_count).toBe(3);
+    await env.DB.prepare('UPDATE posts SET excerpt = ? WHERE id = ?').bind(`One lap. ${GPX} Done.`, post.id).run();
+    expect((await patch(post, { body_md: `Two laps.\n\n${GPX}` })).excerpt).toBe('Two laps.');
+  });
+
+  it('follows the same rule when restoring a revision', async () => {
+    for (const [excerpt, expected] of [['By hand.', 'By hand.'], [undefined, 'version one']]) {
+      const post = await createPost(owner, { body_md: 'version one', excerpt });
+      await patch(post, { body_md: 'version two' });
+      const { data } = await (await call(owner, 'GET', `/api/admin/posts/${post.id}/revisions`)).json();
+      const first = data.find((r) => r.note === 'create');
+      const restored = await call(owner, 'POST', `/api/admin/posts/${post.id}/revisions/${first.id}/restore`);
+      expect((await restored.json()).data).toMatchObject({ body_md: 'version one', excerpt: expected });
+    }
+  });
+});

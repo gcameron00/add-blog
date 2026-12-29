@@ -218,7 +218,9 @@ as the post is unpublished or the option is removed. Drafts have no download, an
 link in the editor's preview does nothing.
 
 **`update_post`** *(author for own posts, editor for any)* — `id` or `slug` required,
-plus any subset of the mutable fields, including `type_fields`. Supports
+plus any subset of the mutable fields, including `type_fields`. Changing `body_md`
+without sending `excerpt` keeps a hand-written excerpt and regenerates a generated one;
+an empty `excerpt` always generates one. Supports
 `expected_updated_at` for optimistic concurrency: if the post changed since the model
 last read it, the call fails with a conflict rather than overwriting a human's edit.
 **Cannot change `post_type`** — a post's type is fixed at creation (same reasoning as

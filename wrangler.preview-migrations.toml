@@ -1,0 +1,9 @@
+# Only for applying migrations to the database that previews share:
+#   npx wrangler d1 migrations apply PREVIEW_DB --remote --config wrangler.preview-migrations.toml
+# `d1 migrations apply` can't read [env.blogtest.previews] in wrangler.toml, so
+# the database is repeated here. The two must match.
+[[d1_databases]]
+binding = "PREVIEW_DB"
+database_name = "blogtest-blog-preview"
+database_id = "3277f000-552b-478c-8c33-23b8d64ce57a"
+migrations_dir = "migrations"

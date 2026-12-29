@@ -71,7 +71,7 @@ is public. It differs from a live site in three ways:
 - The edge cache is off, so a new push shows up straight away.
 - It is ignored if `ADMIN_HOST` or `PUBLIC_HOST` is set, so it can't weaken a live site.
 
-No environment sets `PREVIEW_MODE` yet.
+Only `[env.blogtest.previews]` in `wrangler.toml` sets `PREVIEW_MODE`.
 
 > **Built vs. as-specified (Phase 3):** the "unfiltered by status" admin-host behaviour
 > sketched above was never actually implemented — the same published-only handler

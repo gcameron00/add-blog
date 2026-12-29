@@ -256,6 +256,10 @@ Validation: `title` 1–200 characters; `slug` matches `^[a-z0-9]+(-[a-z0-9]+)*$
 characters, unique; `body_md` at most 512 KB; at most 10 tags, each at most 40
 characters; `scheduled_for` strictly in the future. `word_count`, `reading_minutes`,
 `excerpt` (when omitted) and `body_html` are computed server-side and are read-only.
+On an update that changes the body but omits `excerpt`, a hand-written excerpt is kept
+and a generated one is generated again; sending an empty `excerpt` always generates one.
+Restoring a revision follows the same rule. Embed shortcodes are left out of generated
+excerpts and of `word_count`.
 
 **`post_type`/`type_fields` (migrations/0008_collections.sql, `src/collections.js`).**
 `post_type` defaults to `"post"` and is optional on create; when set to a value other

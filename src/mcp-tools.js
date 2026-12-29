@@ -16,7 +16,8 @@
  * failure either way.
  */
 
-import { embedShortcodeReference, excerptFrom, readingMinutes, slugify, wordCount } from '../assets/js/markdown.js';
+import { embedShortcodeReference, readingMinutes, slugify, wordCount } from '../assets/js/markdown.js';
+import { excerptForUpdate, generateExcerpt } from './excerpt.js';
 import {
   getAdminPostById,
   getAdminPostBySlug,
@@ -85,7 +86,7 @@ async function computeContent(env, bodyMd, explicitExcerpt) {
     body_html: await renderPostBody(bodyMd, env),
     word_count: wordCount(bodyMd),
     reading_minutes: readingMinutes(bodyMd),
-    excerpt: explicitExcerpt || excerptFrom(bodyMd, 190),
+    excerpt: explicitExcerpt || generateExcerpt(bodyMd),
   };
 }
 
@@ -354,10 +355,10 @@ async function updatePost(args, { env, ctx, identity }) {
   let contentChanged = false;
   if (args.body_md !== undefined) {
     const bodyMd = validateBodyMd(args.body_md);
-    Object.assign(fields, await computeContent(env, bodyMd, args.excerpt?.trim()), { body_md: bodyMd });
+    Object.assign(fields, await computeContent(env, bodyMd, excerptForUpdate(post, bodyMd, args.excerpt)), { body_md: bodyMd });
     contentChanged = true;
   } else if (args.excerpt !== undefined) {
-    fields.excerpt = args.excerpt.trim() || excerptFrom(post.body_md, 190);
+    fields.excerpt = excerptForUpdate(post, post.body_md, args.excerpt);
   }
 
   if (!Object.keys(fields).length && args.tags === undefined) {
@@ -793,7 +794,7 @@ export const TOOLS = [
         title: str('New title.'),
         body_md: str(`New body in Markdown. ${SHORTCODE_HINT}`),
         subtitle: str('New subtitle.'),
-        excerpt: str('New excerpt.'),
+        excerpt: str('New excerpt. If omitted, a hand-written one is kept and a generated one follows the body; send an empty string to generate one.'),
         cover_key: str('New cover R2 key.'),
         cover_alt: str('New cover alt text.'),
         canonical_url: str('Canonical URL, when cross-posted from elsewhere.'),

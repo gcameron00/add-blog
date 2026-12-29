@@ -423,9 +423,31 @@ export function renderMarkdown(source) {
   return html.join('\n');
 }
 
+// Lines that end a paragraph, as in renderMarkdown.
+const BLOCK_START_RE = /^\s*(#{1,6}\s|```|~~~|([-*+]|\d+[.)])\s)/;
+
+/**
+ * Drops the lines renderMarkdown would render as embeds. One directly under a
+ * line of paragraph text is part of that paragraph, so it's kept, as is
+ * anything that isn't a valid shortcode: readers see both as text.
+ */
+function dropEmbedShortcodes(source) {
+  let inParagraph = false;
+  return source
+    .split(/\r\n?|\n/)
+    .filter((line) => {
+      const content = line.replace(/^(\s*>\s?)+/, '');
+      if (!inParagraph && renderEmbedShortcode(content)) return false;
+      inParagraph = Boolean(content.trim()) && !BLOCK_START_RE.test(content);
+      return true;
+    })
+    .join('\n');
+}
+
 /** Strip Markdown to plain text — used for excerpts and word counts. */
-export function toPlainText(source) {
-  return String(source || '')
+export function toPlainText(source, { keepShortcodes = false } = {}) {
+  const text = String(source || '');
+  return (keepShortcodes ? text : dropEmbedShortcodes(text))
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -448,8 +470,9 @@ export function readingMinutes(source) {
   return Math.max(1, Math.ceil(wordCount(source) / 225));
 }
 
-export function excerptFrom(source, maxLength = 200) {
-  const text = toPlainText(source);
+/** `keepShortcodes` is only for recognising excerpts generated before they were left out (src/excerpt.js). */
+export function excerptFrom(source, maxLength = 200, { keepShortcodes = false } = {}) {
+  const text = toPlainText(source, { keepShortcodes });
   if (text.length <= maxLength) return text;
   const cut = text.slice(0, maxLength);
   const lastSpace = cut.lastIndexOf(' ');

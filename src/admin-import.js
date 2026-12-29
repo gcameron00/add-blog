@@ -13,7 +13,8 @@
  * `executeImportPlan` is the only place that fetches media or writes to D1.
  */
 
-import { excerptFrom, readingMinutes, renderMarkdown, slugify, wordCount } from '../assets/js/markdown.js';
+import { readingMinutes, renderMarkdown, slugify, wordCount } from '../assets/js/markdown.js';
+import { generateExcerpt } from './excerpt.js';
 import {
   getMediaByChecksum,
   getMediaKeysBySourceUrls,
@@ -369,7 +370,7 @@ export async function executeImportPlan(plan, { db, mediaBucket, identity }) {
       slug,
       title: item.title || slug,
       subtitle: null,
-      excerpt: excerptFrom(bodyMd, 190),
+      excerpt: generateExcerpt(bodyMd),
       body_md: bodyMd,
       body_html: renderMarkdown(bodyMd),
       status,

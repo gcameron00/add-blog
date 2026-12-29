@@ -5,7 +5,8 @@
  * `identity` this module receives is never null when a route handler runs.
  */
 
-import { excerptFrom, readingMinutes, slugify, wordCount } from '../assets/js/markdown.js';
+import { readingMinutes, slugify, wordCount } from '../assets/js/markdown.js';
+import { excerptForUpdate, generateExcerpt } from './excerpt.js';
 import {
   deletePostRow,
   etagFor,
@@ -61,7 +62,7 @@ async function computeContent(env, bodyMd, explicitExcerpt) {
     body_html: await renderPostBody(bodyMd, env),
     word_count: wordCount(bodyMd),
     reading_minutes: readingMinutes(bodyMd),
-    excerpt: explicitExcerpt || excerptFrom(bodyMd, 190),
+    excerpt: explicitExcerpt || generateExcerpt(bodyMd),
   };
 }
 
@@ -217,10 +218,10 @@ async function patchHandler(request, env, identity, id) {
   let contentChanged = false;
   if (input.body_md !== undefined) {
     const bodyMd = validateBodyMd(input.body_md);
-    Object.assign(fields, await computeContent(env, bodyMd, input.excerpt?.trim()), { body_md: bodyMd });
+    Object.assign(fields, await computeContent(env, bodyMd, excerptForUpdate(post, bodyMd, input.excerpt)), { body_md: bodyMd });
     contentChanged = true;
   } else if (input.excerpt !== undefined) {
-    fields.excerpt = input.excerpt.trim() || excerptFrom(post.body_md, 190);
+    fields.excerpt = excerptForUpdate(post, post.body_md, input.excerpt);
   }
 
   if (!Object.keys(fields).length && input.tags === undefined) {
@@ -415,7 +416,9 @@ async function restoreHandler(env, identity, id, revisionId) {
   // Snapshot current state before overwriting it, per docs/api.md.
   await insertRevision(env.DB, { postId: id, title: post.title, bodyMd: post.body_md, authorId: identity.author.id, note: 'pre-restore' });
 
-  const { body_html, word_count, reading_minutes, excerpt } = await computeContent(env, revision.body_md);
+  const { body_html, word_count, reading_minutes, excerpt } = await computeContent(
+    env, revision.body_md, excerptForUpdate(post, revision.body_md)
+  );
   await updatePostRow(env.DB, id, {
     title: revision.title, body_md: revision.body_md, body_html, word_count, reading_minutes, excerpt, updated_at: nowIso(),
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { embedFrameSrcOrigins, embedImgSrcOrigins, embedShortcodeReference, embedSrcWithTheme, renderMarkdown } from '../assets/js/markdown.js';
+import { embedFrameSrcOrigins, embedImgSrcOrigins, embedShortcodeReference, embedSrcWithTheme, renderMarkdown, toPlainText } from '../assets/js/markdown.js';
 
 describe('embed shortcodes', () => {
   it('renders {{apple-music: <url>}} as a sandboxed embed iframe', () => {
@@ -212,5 +212,28 @@ describe('setlist shortcode', () => {
   it('adds setlist.fm as an image origin, not an iframe origin', () => {
     expect(embedImgSrcOrigins()).toEqual(['https://www.setlist.fm']);
     expect(embedFrameSrcOrigins()).toEqual(['https://embed.music.apple.com']);
+  });
+});
+
+describe('shortcodes in plain text', () => {
+  const EMBED = '{{gpx: /media/2026/09/0123456789abcdef-ride.gpx | trim=0}}';
+
+  it('are dropped exactly where renderMarkdown renders an embed', () => {
+    for (const source of [
+      `Before\n\n${EMBED}\n\nAfter`,
+      `Before\r\n\r\n${EMBED}\r\nAfter`,
+      `## Before\n${EMBED}\n${EMBED}\nAfter`,
+      `Before\n\n> ${EMBED}\n\nAfter`,
+    ]) {
+      expect(renderMarkdown(source)).toContain('<figure');
+      expect(toPlainText(source)).toBe('Before After');
+    }
+  });
+
+  it('stay where readers see them as text', () => {
+    for (const source of [`Before\n${EMBED}`, `See ${EMBED}`, '{{gpx: nope}}', '{{unknown: x}}']) {
+      expect(renderMarkdown(source)).not.toContain('<figure');
+      expect(toPlainText(source)).toContain('{{');
+    }
   });
 });

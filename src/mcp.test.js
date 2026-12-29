@@ -164,6 +164,17 @@ describe('tools/call — writing', () => {
     expect(audit.actor).toBe('mcp-author-role@mysite.com');
   });
 
+  it('update_post keeps a hand-written excerpt when only body_md is sent (#82)', async () => {
+    const update = async (args) => (await rpc(owner, 'tools/call', { name: 'update_post', arguments: args })).body.result.structuredContent;
+    const { body } = await rpc(owner, 'tools/call', {
+      name: 'create_post', arguments: { title: 'Excerpt kept', body_md: 'v1', excerpt: 'By hand.' },
+    });
+    const { id } = body.result.structuredContent;
+    expect((await update({ id, body_md: 'v2' })).excerpt).toBe('By hand.');
+    expect((await update({ id, body_md: 'v3', excerpt: '' })).excerpt).toBe('v3');
+    expect((await update({ id, body_md: 'v4' })).excerpt).toBe('v4');
+  });
+
   it('update_post honours expected_updated_at as an optimistic-concurrency check', async () => {
     const { body: created } = await rpc(author, 'tools/call', {
       name: 'create_post', arguments: { title: 'Concurrency check post', body_md: 'v1' },

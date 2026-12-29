@@ -34,8 +34,16 @@ once per entry in its `site` matrix. For each site it first runs `wrangler d1 mi
 its previous Worker version keeps serving. It skips cleanly if `CLOUDFLARE_API_TOKEN`
 and `CLOUDFLARE_ACCOUNT_ID` are not set as repository secrets.
 
-Sites answer only on their custom domains: `workers_dev` and `preview_urls` are both
-`false` in `wrangler.toml`, for every site.
+Sites answer only on their custom domains: `workers_dev` is `false` in `wrangler.toml`
+for every site, and so is `preview_urls`, except for `blogtest`.
+
+**Previews (`blogtest` only).** `.github/workflows/preview.yml` is started by hand from
+the Actions tab, on the branch to preview. It migrates the preview database, then runs
+`wrangler preview --env blogtest`. All previews share one database and bucket
+(`blogtest-blog-preview`, `blogtest-blog-media-preview`), separate from `blogtest`'s own,
+so a branch's migration affects every other preview. Their Access application covers the
+whole hostname, public pages included. See [architecture.md](architecture.md)'s
+"Preview mode" for how one hostname serves both surfaces.
 
 `main = "src/index.js"` is set as of Phase 2, so every push deploys the hostname
 router — see `wrangler.toml` for the current site list and

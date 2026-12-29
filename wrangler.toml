@@ -110,6 +110,8 @@ crons = ["*/5 * * * *"]
 
 [env.blogtest]
 name = "blogtest-blog"
+# The only site with Cloudflare Previews (see [env.blogtest.previews] below).
+preview_urls = true
 routes = [
   { pattern = "blogtest.gcameron.com",       custom_domain = true },
   { pattern = "blogtest-admin.gcameron.com", custom_domain = true },
@@ -138,6 +140,28 @@ ACCESS_AUD = "119287369639e628f34d4d1b0ae5ce92c416c566c9946d484fe7f5c4935c0e91"
 
 [env.blogtest.triggers]
 crons = ["*/5 * * * *"]
+
+# Cloudflare Previews: `wrangler preview --env blogtest`. Nothing above is
+# inherited here, so a preview never touches blogtest's own data. ADMIN_HOST and
+# PUBLIC_HOST must stay unset: PREVIEW_MODE is ignored when either is present.
+# All previews share this one database and bucket. The database is also listed in
+# wrangler.preview-migrations.toml, and the two must match.
+[env.blogtest.previews.vars]
+PREVIEW_MODE = "on"
+ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
+
+[[env.blogtest.previews.d1_databases]]
+binding = "DB"
+database_name = "blogtest-blog-preview"
+database_id = "3277f000-552b-478c-8c33-23b8d64ce57a"
+
+[[env.blogtest.previews.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "blogtest-blog-media-preview"
+
+[env.blogtest.previews.observability.logs]
+enabled = true
+invocation_logs = true
 
 # --- laax.run --------------------------------------------------------------
 

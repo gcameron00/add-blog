@@ -1164,10 +1164,8 @@ const MCP_TOOLS = [
 ];
 
 async function initMcp() {
-  const adminHost = location.hostname.startsWith('blog-admin.')
-    ? location.host
-    : 'blog-admin.mysite.com';
-  const endpoint = `https://${adminHost}/mcp`;
+  // The Worker serves /mcp from the same host as this page, whatever it's called.
+  const endpoint = `${location.origin}/mcp`;
 
   const endpointHost = document.querySelector('[data-mcp-endpoint]');
   if (endpointHost) clear(endpointHost).append(codeBlock(endpoint));

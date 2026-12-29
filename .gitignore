@@ -15,5 +15,5 @@ build/
 # Editor settings
 .vscode/
 
-# Claude Code agent worktrees — transient, machine-specific
-.claude/worktrees/
+# Claude Code local settings and worktrees — machine-specific, never committed
+.claude/

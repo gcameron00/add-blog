@@ -37,11 +37,13 @@ and `CLOUDFLARE_ACCOUNT_ID` are not set as repository secrets.
 Sites answer only on their custom domains: `workers_dev` is `false` in `wrangler.toml`
 for every site, and so is `preview_urls`, except for `blogtest`.
 
-**Previews (`blogtest` only).** `.github/workflows/preview.yml` is started by hand from
-the Actions tab, on the branch to preview. It migrates the preview database, then runs
+**Previews (`blogtest` only).** `.github/workflows/preview.yml` gives each pull request
+its own preview, `pr-<number>`, comments the link on the PR, updates it on every push and
+deletes it when the PR closes. PRs from forks and Dependabot get none, because they can't
+read the secrets. It migrates the preview database, then runs
 `wrangler preview --env blogtest`. All previews share one database and bucket
 (`blogtest-blog-preview`, `blogtest-blog-media-preview`), separate from `blogtest`'s own,
-so a branch's migration affects every other preview. Their Access application covers the
+so a branch's migration affects every other preview, and stays after the PR closes. Their Access application covers the
 whole hostname, public pages included. See [architecture.md](architecture.md)'s
 "Preview mode" for how one hostname serves both surfaces.
 

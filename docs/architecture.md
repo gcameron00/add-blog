@@ -60,6 +60,19 @@ The `404` branch for admin paths on the public hostname is deliberately the *fir
 check, not the last. It should be a literal prefix test at the top of the handler with
 no dependency on any other state.
 
+### Preview mode
+
+A Cloudflare Preview has a single hostname, so `PREVIEW_MODE = "on"` makes the Worker
+choose by path instead: `/admin/*`, `/api/admin/*` and `/mcp` are admin, everything else
+is public. It differs from a live site in three ways:
+
+- Admin paths `404` unless both `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set. With them
+  set, every admin request needs a valid Access JWT and an `authors` row (§6).
+- The edge cache is off, so a new push shows up straight away.
+- It is ignored if `ADMIN_HOST` or `PUBLIC_HOST` is set, so it can't weaken a live site.
+
+No environment sets `PREVIEW_MODE` yet.
+
 > **Built vs. as-specified (Phase 3):** the "unfiltered by status" admin-host behaviour
 > sketched above was never actually implemented — the same published-only handler
 > answers `/api/*` on both hostnames. Nothing needs the unfiltered form yet: the admin

@@ -40,6 +40,9 @@
  * so it inherits the same Access-identity guard `/api/admin/*` gets with no
  * changes here; it just needed a handler to dispatch to.
  *
+ * PREVIEW_MODE serves both surfaces from one hostname, for Cloudflare Previews
+ * only — see isPreview() and isAdminRequest() below.
+ *
  * #18 adds `POST /api/pagecounter` (src/views.js) — the one public-host route that
  * writes to D1 without an identity: one aggregate view count per beacon,
  * nothing about the visitor. See that file for why it's shaped the way it is.
@@ -96,6 +99,28 @@ const SHELL_ONLY_PREFIXES = ['/collection', '/collection-item'];
 
 function isShellOnlyPath(pathname) {
   return matchesPrefix(pathname, SHELL_ONLY_PREFIXES);
+}
+
+/**
+ * A Cloudflare Preview has one hostname, so it can't split public from admin
+ * the way a live site does. Ignored wherever a live hostname is configured:
+ * setting PREVIEW_MODE on a real site by mistake must change nothing.
+ */
+function isPreview(env) {
+  return env.PREVIEW_MODE === 'on' && !env.ADMIN_HOST && !env.PUBLIC_HOST;
+}
+
+/**
+ * Whether this request is for the admin surface. Live sites decide by hostname
+ * alone. A preview decides by path, and only once Access is configured — there
+ * is no un-gated admin on a preview, so without it admin paths 404 as they do
+ * on a public host.
+ */
+function isAdminRequest(url, env) {
+  if (isPreview(env)) {
+    return isAdminOnlyPath(url.pathname) && Boolean(env.ACCESS_TEAM_DOMAIN && env.ACCESS_AUD);
+  }
+  return url.hostname === (env.ADMIN_HOST || DEFAULT_ADMIN_HOST);
 }
 
 // The one external origin either surface loads script/style/fonts from:
@@ -237,8 +262,7 @@ export default {
     const start = Date.now();
     const url = new URL(request.url);
     const requestId = request.headers.get('X-Request-Id') || crypto.randomUUID();
-    const adminHost = env.ADMIN_HOST || DEFAULT_ADMIN_HOST;
-    const admin = url.hostname === adminHost;
+    const admin = isAdminRequest(url, env);
 
     let response;
     let identity = null;
@@ -279,7 +303,8 @@ export default {
         // Public GETs only: the admin host is never cached (withSharedHeaders
         // marks it no-store), and the admin-path guard above has already run,
         // so a cached copy can never stand in for its 404. See src/edge-cache.js.
-        const cacheable = !admin && isEdgeCacheableRequest(request) && edgeCacheEnabled(env);
+        // Off on a preview, where a new push must show up straight away.
+        const cacheable = !admin && !isPreview(env) && isEdgeCacheableRequest(request) && edgeCacheEnabled(env);
         const cached = cacheable ? await matchEdgeCache(request) : null;
         response =
           cached ||

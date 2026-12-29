@@ -28,7 +28,11 @@ compatibility_date = "2026-07-01"
 # to Cloudflare entirely — see docs/implementation-plan.md's Phase 7 section).
 # https://developers.cloudflare.com/workers/configuration/compatibility-flags/#global-fetch-strictly-public.
 compatibility_flags = ["global_fetch_strictly_public"]
-workers_dev = true
+# Sites answer on their custom domains only. Both keys are inherited by every
+# [env.NAME] below. preview_urls is set explicitly because leaving it out keeps
+# whatever Cloudflare already has, which was "on".
+workers_dev = false
+preview_urls = false
 
 # Workers Logs (dashboard → Worker → Observability): persists console.*
 # output and one log per invocation (request/cron metadata, outcome, CPU

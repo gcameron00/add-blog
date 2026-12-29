@@ -30,6 +30,13 @@ jobs:
         if: steps.creds.outputs.ok == 'true'
         uses: actions/checkout@v6
 
+      # Same Node version as test.yml; wrangler needs >=22.19.
+      - name: Setup Node.js
+        if: steps.creds.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       # cloudflare/wrangler-action@v3 used to run this step, but its own
       # "Wrangler not found, installing..." fallback ignored the pinned
       # wranglerVersion input and hardcoded an install of wrangler@3.90.0 —
@@ -40,9 +47,9 @@ jobs:
       # hostname split in production. Installing from package-lock.json
       # (npm ci) and running wrangler directly removes that whole layer of
       # "trust a third-party action's version-resolution logic" — this
-      # installs exactly the wrangler version pinned by
-      # @cloudflare/vitest-pool-workers's own dependency, the same one every
-      # local dry-run/dev test in this repo already runs against.
+      # installs exactly the wrangler version locked there. wrangler has to
+      # stay a direct devDependency: @cloudflare/vitest-plugin doesn't bring
+      # it in, and without it `npx wrangler` would fetch whatever is latest.
       - name: Install dependencies
         if: steps.creds.outputs.ok == 'true'
         run: npm ci

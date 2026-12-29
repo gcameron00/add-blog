@@ -575,6 +575,12 @@ a.tag:hover {
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
+.track-map__download {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
 .track-map--error .track-map__fallback { color: var(--danger); }
 /* setlist.fm setlists — the `{{setlist: …}}` shortcode. The image is a fixed
    light card, so it keeps its own size and sits centred rather than stretching.

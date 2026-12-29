@@ -204,18 +204,22 @@ function createEditor() {
 
 const previewTracks = new Map(); // shortcode key → Promise<figure element | null>
 
-async function resolvePreviewTrack({ trackSrc, publisher, style, trim }) {
-  const shortcode = `{{gpx: ${trackSrc} | publisher=${publisher} | trim=${trim}${style ? ` | style=${style}` : ''}}}`;
+async function resolvePreviewTrack({ trackSrc, publisher, style, trim, download }) {
+  const shortcode = `{{gpx: ${trackSrc} | publisher=${publisher} | trim=${trim}${style ? ` | style=${style}` : ''}${download ? ' | download=yes' : ''}}}`;
   const { data } = await api.renderOnServer(shortcode);
   const template = document.createElement('template');
   template.innerHTML = data.body_html;
-  return template.content.querySelector('figure.track-map');
+  const figure = template.content.querySelector('figure.track-map');
+  // Show the download link but keep it inert: it only works on the published
+  // page, and following it here would leave the editor.
+  figure?.querySelector('.track-map__download a')?.removeAttribute('href');
+  return figure;
 }
 
 function previewTrackMaps(previewEl) {
   for (const placeholder of previewEl.querySelectorAll('figure.track-map[data-track-src]')) {
-    const { trackSrc, publisher, style, trim } = placeholder.dataset;
-    const key = [trackSrc, publisher, style, trim].join('|');
+    const { trackSrc, publisher, style, trim, download } = placeholder.dataset;
+    const key = [trackSrc, publisher, style, trim, download].join('|');
     if (!previewTracks.has(key)) {
       previewTracks.set(key, resolvePreviewTrack(placeholder.dataset).catch(() => {
         previewTracks.delete(key); // retry on a later keystroke

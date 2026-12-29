@@ -15,8 +15,13 @@
  * separately refuses to serve GPX on the public /media/ route, so the
  * untrimmed original isn't downloadable either.
  *
- * Everything here is pure except resolveTrackEmbeds/renderPostBody, which
- * take `env` for R2.
+ * With `download=yes` the finished element also links to `?gpx=<n>` on the
+ * post's own page, where trackDownload() builds a trimmed, stripped-down GPX
+ * from the original on each request. Nothing derived is stored, so the link
+ * stops working as soon as the post or the option goes away.
+ *
+ * Everything here is pure except resolveTrackEmbeds/renderPostBody and
+ * trackDownload, which take `env` for R2.
  */
 
 import { escapeHtml, renderMarkdown } from '../assets/js/markdown.js';
@@ -29,11 +34,12 @@ export const GPX_CONTENT_TYPE = 'application/gpx+xml';
 const MAX_POINTS = 1500;
 
 // A GPX file is XML — but Workers have no DOMParser, and all this needs is
-// the lat/lon attributes of each track point (or route point, for a planned
-// route exported with no recorded track), in document order. Optional
-// namespace prefix, either attribute order.
+// the lat/lon attributes and elevation of each track point (or route point,
+// for a planned route exported with no recorded track), in document order.
+// Optional namespace prefix, either attribute order.
 const POINT_RE = /<(?:[\w-]+:)?(trkpt|rtept)\b([^>]*)>/g;
 const ATTR_RE = /\b(lat|lon)\s*=\s*(["'])\s*(-?\d+(?:\.\d+)?)\s*\2/g;
+const ELE_RE = /<(?:[\w-]+:)?ele\b[^>]*>\s*([+-]?\d+(?:\.\d+)?)\s*<\//;
 
 /** A cheap check that bytes are a GPX document — used to accept `.gpx` uploads that browsers label with no or a generic type. */
 export function looksLikeGpx(bytes) {
@@ -41,10 +47,15 @@ export function looksLikeGpx(bytes) {
   return /<(?:[\w-]+:)?gpx[\s>]/.test(head);
 }
 
-/** GPX text → [[lat, lon], …]. Track points win over route points when a file has both. */
+/**
+ * GPX text → [[lat, lon], …], or [lat, lon, ele] for a point with an
+ * elevation. Track points win over route points when a file has both.
+ */
 export function parseGpx(text) {
   const byKind = { trkpt: [], rtept: [] };
-  for (const [, kind, attrs] of String(text).matchAll(POINT_RE)) {
+  const source = String(text);
+  for (const match of source.matchAll(POINT_RE)) {
+    const [tag, kind, attrs] = match;
     let lat;
     let lon;
     for (const [, name, , value] of attrs.matchAll(ATTR_RE)) {
@@ -52,10 +63,43 @@ export function parseGpx(text) {
       else lon = Number(value);
     }
     if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-      byKind[kind].push([lat, lon]);
+      const ele = attrs.endsWith('/') ? null : pointElevation(source, match.index + tag.length, kind);
+      byKind[kind].push(ele === null ? [lat, lon] : [lat, lon, ele]);
     }
   }
   return byKind.trkpt.length ? byKind.trkpt : byKind.rtept;
+}
+
+/** The <ele> inside the point whose content starts at `start`, or null — never one belonging to whatever follows it. */
+function pointElevation(source, start, kind) {
+  const end = source.indexOf(`${kind}>`, start); // an opening tag has attributes, so this is the closing one
+  const match = end === -1 ? null : source.slice(start, end).match(ELE_RE);
+  return match ? Number(match[1]) : null;
+}
+
+/** The name of the track parseGpx() read (or route, if it fell back to one). '' if it has none. */
+export function parseGpxName(text) {
+  const source = String(text);
+  const [parent, child] = /<(?:[\w-]+:)?trkpt\b/.test(source) ? ['trk', 'trkseg'] : ['rte', 'rtept'];
+  // Only what precedes the points, minus <extensions>, so that a waypoint's
+  // or a device's own <name> can't be mistaken for the track's.
+  const header = source.match(new RegExp(`<(?:[\\w-]+:)?${parent}\\b[^>]*>([\\s\\S]*?)<(?:[\\w-]+:)?${child}\\b`));
+  const name = header?.[1]
+    .replace(/<((?:[\w-]+:)?extensions)\b[\s\S]*?<\/\1>/g, '')
+    .match(/<(?:[\w-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w-]+:)?name>/);
+  return name ? decodeXmlText(name[1]).replace(/\s+/g, ' ').trim() : '';
+}
+
+const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function decodeXmlText(raw) {
+  const cdata = raw.trim().match(/^<!\[CDATA\[([\s\S]*?)\]\]>$/);
+  if (cdata) return cdata[1];
+  return raw.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(\w+));/gi, (whole, hex, dec, named) => {
+    if (named) return XML_ENTITIES[named] ?? whole;
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : '';
+  });
 }
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -76,7 +120,9 @@ function cutFromStart(points, metres) {
     if (travelled + step >= metres) {
       const t = step ? (metres - travelled) / step : 0;
       const [a, b] = [points[i - 1], points[i]];
-      return { point: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], next: i };
+      // Latitude, longitude, and elevation when both points have one.
+      const point = a.slice(0, Math.min(a.length, b.length)).map((from, axis) => from + (b[axis] - from) * t);
+      return { point, next: i };
     }
     travelled += step;
   }
@@ -215,8 +261,14 @@ export function isMostlyInSwitzerland(points) {
   return inside / points.length >= 0.9;
 }
 
-/** Publisher/style/trim from the placeholder + the track's points → the finished map element's HTML. */
-export function renderTrackFigure(points, { publisher, style, trim }) {
+/**
+ * Publisher/style/trim from the placeholder + the track's points → the
+ * finished map element's HTML. `download` is the map's 1-based position in
+ * the post if it offers a download, else 0. The link is query-only, so it
+ * resolves against whichever page shows the post and survives a slug change
+ * (src/feeds.js makes it absolute).
+ */
+export function renderTrackFigure(points, { publisher, style, trim, download = 0 }) {
   const trimmed = trimTrack(points, trim);
   if (trimmed.length < 2) {
     return trackError(points.length < 2 ? 'the GPX file has no track points.' : `the track is too short to show once ${trim} m is trimmed from each end.`);
@@ -224,7 +276,9 @@ export function renderTrackFigure(points, { publisher, style, trim }) {
   const chosen = publisher === 'auto' ? (isMostlyInSwitzerland(trimmed) ? 'swisstopo' : FALLBACK_PUBLISHER) : publisher;
   const encoded = encodePolyline(simplifyTrack(trimmed));
   return `<figure class="track-map" data-publisher="${chosen}" data-style="${resolveStyle(chosen, style)}" data-track="${escapeHtml(encoded)}">` +
-    '<p class="track-map__fallback">Route map — open this post on the website to see it.</p></figure>';
+    '<p class="track-map__fallback">Route map — open this post on the website to see it.</p>' +
+    (download ? `<p class="track-map__download"><a href="?gpx=${download}" rel="nofollow">Download GPX</a></p>` : '') +
+    '</figure>';
 }
 
 function trackError(reason) {
@@ -233,7 +287,7 @@ function trackError(reason) {
 
 // Matches exactly what assets/js/markdown.js's gpx provider emits — and
 // only renderMarkdown can emit it, since raw HTML in body_md is escaped.
-const PLACEHOLDER_RE = /<figure class="track-map" data-track-src="([^"]*)" data-publisher="([^"]*)" data-style="([^"]*)" data-trim="(\d+)">[\s\S]*?<\/figure>/g;
+const PLACEHOLDER_RE = /<figure class="track-map" data-track-src="([^"]*)" data-publisher="([^"]*)" data-style="([^"]*)" data-trim="(\d+)"( data-download="yes")?>[\s\S]*?<\/figure>/g;
 
 /** Swaps every GPX placeholder in rendered HTML for its finished map element, reading each distinct GPX from R2 once. */
 export async function resolveTrackEmbeds(html, env) {
@@ -246,10 +300,10 @@ export async function resolveTrackEmbeds(html, env) {
     return tracks.get(src);
   };
 
-  const replacements = await Promise.all(matches.map(async ([, src, publisher, style, trim]) => {
+  const replacements = await Promise.all(matches.map(async ([, src, publisher, style, trim, download], index) => {
     const track = await load(src.replace(/&amp;/g, '&'));
     if (track.error) return trackError(track.error);
-    return renderTrackFigure(track.points, { publisher, style, trim: Number(trim) });
+    return renderTrackFigure(track.points, { publisher, style, trim: Number(trim), download: download ? index + 1 : 0 });
   }));
 
   let i = 0;
@@ -261,10 +315,64 @@ async function loadTrack(src, env) {
   const key = decodeURIComponent(src.slice('/media/'.length));
   const object = await env.MEDIA.get(key);
   if (!object) return { error: `no GPX file at ${src} in the media library.` };
-  return { points: parseGpx(await object.text()) };
+  const text = await object.text();
+  return { points: parseGpx(text), text };
 }
 
 /** renderMarkdown plus GPX resolution — what every save path stores as body_html. */
 export async function renderPostBody(bodyMd, env) {
   return resolveTrackEmbeds(renderMarkdown(bodyMd), env);
+}
+
+const xmlText = (value) =>
+  String(value)
+    // Characters XML 1.0 doesn't allow even when escaped.
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+    .replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+/** Points → a new GPX document holding a name, coordinates and elevation, and nothing else. */
+export function writeGpx(points, name) {
+  // 7 decimal places is about 1 cm; toFixed, because String() can give 1e-7.
+  const trkpts = points.map(([lat, lon, ele]) => {
+    const at = `lat="${lat.toFixed(7)}" lon="${lon.toFixed(7)}"`;
+    return ele === undefined ? `<trkpt ${at}/>` : `<trkpt ${at}><ele>${ele.toFixed(1)}</ele></trkpt>`;
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<gpx version="1.1" creator="add-blog" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+    `<trk><name>${xmlText(name)}</name><trkseg>\n${trkpts.join('\n')}\n</trkseg></trk>\n</gpx>\n`;
+}
+
+/**
+ * GET <post or item page>?gpx=<n> — the download for the nth map in a post,
+ * or null when the URL doesn't ask for one. `post` must already be known to
+ * be published; both callers (src/pages.js) look it up that way.
+ *
+ * Works from the post's current body_md, the same way a save does, so only a
+ * map that has `download=yes` right now is served, with that map's own trim.
+ * Never cached, so unpublishing or removing the option takes effect at once.
+ */
+export async function trackDownload(url, post, env) {
+  const requested = url.searchParams.get('gpx');
+  if (requested === null) return null;
+  const notFound = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  if (!post || !/^[1-9]\d{0,2}$/.test(requested)) return notFound();
+
+  const maps = [...renderMarkdown(post.body_md || '').matchAll(PLACEHOLDER_RE)];
+  const [, src, , , trim, download] = maps[Number(requested) - 1] || [];
+  if (!download) return notFound();
+  const track = await loadTrack(src.replace(/&amp;/g, '&'), env);
+  const points = track.error ? [] : trimTrack(track.points, Number(trim));
+  if (points.length < 2) return notFound();
+
+  // Named after the post, not the uploaded file, whose name was never public.
+  const base = post.slug.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'route';
+  const filename = `${base}${maps.length > 1 ? `-${requested}` : ''}.gpx`;
+  return new Response(writeGpx(points, parseGpxName(track.text) || post.title), {
+    headers: {
+      'Content-Type': GPX_CONTENT_TYPE,
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+      'X-Robots-Tag': 'noindex',
+    },
+  });
 }

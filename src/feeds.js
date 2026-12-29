@@ -30,6 +30,11 @@ function xml(body, contentType = 'application/xml;charset=UTF-8') {
   });
 }
 
+/** body_html with src/track.js's page-relative "Download GPX" links made absolute, since a feed has no page to resolve them against. */
+function feedBody(post, link) {
+  return post.body_html.replaceAll('<a href="?gpx=', `<a href="${link}?gpx=`);
+}
+
 async function rss(url, env) {
   const settings = await getSettings(env.DB);
   const posts = await listRecentPosts(env.DB, 20);
@@ -40,7 +45,7 @@ async function rss(url, env) {
   const items = posts.map((post) => {
     const link = `${url.origin}/posts/${encodeURIComponent(post.slug)}`;
     const content = fullContent && post.body_html
-      ? `<content:encoded><![CDATA[${post.body_html}]]></content:encoded>`
+      ? `<content:encoded><![CDATA[${feedBody(post, link)}]]></content:encoded>`
       : '';
     return `
     <item>
@@ -81,7 +86,7 @@ async function atom(url, env) {
   const entries = posts.map((post) => {
     const link = `${url.origin}/posts/${encodeURIComponent(post.slug)}`;
     const content = fullContent && post.body_html
-      ? `<content type="html">${xmlEscape(post.body_html)}</content>`
+      ? `<content type="html">${xmlEscape(feedBody(post, link))}</content>`
       : `<summary>${xmlEscape(post.excerpt || '')}</summary>`;
     return `
   <entry>

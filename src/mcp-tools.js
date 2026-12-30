@@ -34,7 +34,7 @@ import {
   updatePostRow,
 } from './admin-db.js';
 import { ALLOWED_TYPES, GPX_DECLARED_TYPES, MAX_UPLOAD_BYTES, mapMedia, storeMedia, uploadContentType } from './admin-media.js';
-import { KNOWN_KEYS, updateSettings } from './admin-settings.js';
+import { BOOLEAN_KEYS, KNOWN_KEYS, updateSettings } from './admin-settings.js';
 import { can } from './auth.js';
 import { purgePostUrls } from './cache-purge.js';
 import { findCollectionByType, resolveCollections } from './collections.js';
@@ -589,8 +589,9 @@ const SHORTCODE_HINT = `Embed shortcodes, one per line: ${embedShortcodeReferenc
 
 /**
  * Structured schema for the `collections` settings key — every other key in
- * KNOWN_KEYS gets an empty `{}` schema below (fine for a plain string/number/
- * boolean value), but `collections` is nested enough that a client has no
+ * KNOWN_KEYS gets an empty `{}` schema below, or a boolean one if it's in
+ * BOOLEAN_KEYS (without it, clients send the text "true"), but `collections`
+ * is nested enough that a client has no
  * way to construct a valid one from the tool's one-line description alone.
  * Mirrors src/validate.js's validateCollections/validateFieldSpecs exactly
  * (SLUG_RE, BASE_PATH_RE, the 10-collection/20-field caps, the enum
@@ -869,7 +870,10 @@ export const TOOLS = [
     description: (site) => `Partially update ${site}'s settings object (${[...KNOWN_KEYS].join(', ')}).`,
     inputSchema: {
       type: 'object',
-      properties: Object.fromEntries([...KNOWN_KEYS].map((key) => [key, key === 'collections' ? COLLECTIONS_SCHEMA : {}])),
+      properties: Object.fromEntries([...KNOWN_KEYS].map((key) => [
+        key,
+        key === 'collections' ? COLLECTIONS_SCHEMA : BOOLEAN_KEYS.has(key) ? { type: 'boolean' } : {},
+      ])),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     handler: updateSiteSettings,

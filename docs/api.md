@@ -459,6 +459,10 @@ keys it has inputs for; a stricter reading would silently drop any seeded key th
 form has no input for (`social_image_key` was one, until #14 gave it a field) on
 every save.
 
+`allow_raw_html`, `feed_full_content`, `analytics_enabled` and `feedback_enabled` must be
+`true` or `false`; the text `"true"`/`"false"`, which some MCP clients send, is stored as
+a boolean, and anything else is a `400`.
+
 `site_icon_key` is an R2 media key, same shape as a post's `cover_key` — set via
 admin/settings/index.html's "Brand icon" field (the same library picker the editor's
 cover image uses), not a direct upload of its own. `src/site-template.js`'s

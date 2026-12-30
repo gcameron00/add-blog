@@ -64,6 +64,18 @@ export const KNOWN_KEYS = new Set([
   'collections',
 ]);
 
+// Readers compare these with a real `true` (src/views.js, src/site-template.js)
+// or test truthiness (src/feeds.js), so the text "true" would count as off in
+// one and "false" as on in the other.
+export const BOOLEAN_KEYS = new Set(['allow_raw_html', 'feed_full_content', 'analytics_enabled', 'feedback_enabled']);
+
+/** MCP clients can send a boolean as text, so "true"/"false" are accepted and stored as booleans. */
+function toBoolean(key, value) {
+  if (value === true || value === 'true') return true;
+  if (value === false || value === 'false') return false;
+  throw new ValidationError(`${key} must be true or false.`, key);
+}
+
 /**
  * Validates and writes a partial settings update, then purges the pages it
  * shows up on if it changed a branding key. Shared by the REST route below
@@ -92,7 +104,7 @@ async function writeSettings(db, input) {
   if ('about_content' in input) validateAboutContent(input.about_content);
   if ('collections' in input) validateCollections(input.collections);
 
-  const entries = Object.entries(input);
+  const entries = Object.entries(input).map(([key, value]) => [key, BOOLEAN_KEYS.has(key) ? toBoolean(key, value) : value]);
   if (entries.length) {
     const now = new Date().toISOString();
     await db.batch(

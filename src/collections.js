@@ -257,7 +257,7 @@ export function renderCollectionIndex(items, collection) {
  * empty; folding the date into the same panel as status/tech/links reads
  * as one "about this item" block instead of two half-empty ones.
  */
-export function renderCollectionItem(item, collection) {
+export function renderCollectionItem(item, collection, feedback = '') {
   const cover = item.cover
     ? `<img class="article-cover" src="${escapeHtml(item.cover.url)}" alt="${escapeHtml(item.cover.alt || '')}">`
     : '';
@@ -279,6 +279,7 @@ export function renderCollectionItem(item, collection) {
     <div class="prose">${item.body_html || ''}</div>
     <footer class="article-footer">
       <p class="small muted" style="margin-top:1rem"><a href="${escapeHtml(trimTrailingSlash(collection.base_path))}/">← All ${label}</a></p>
+      ${feedback}
     </footer>
   `;
 }

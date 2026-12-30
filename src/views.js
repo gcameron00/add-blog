@@ -91,7 +91,7 @@ export async function recordView(db, slug, day = utcDay()) {
  * same-origin sendBeacon, and rejecting those silently lost real views
  * (#18 follow-up). Sec-Fetch-Site, where sent, is the fallback check.
  */
-function isCrossSite(request, url) {
+export function isCrossSite(request, url) {
   const origin = request.headers.get('Origin');
   if (origin) return origin !== url.origin;
   const site = request.headers.get('Sec-Fetch-Site');

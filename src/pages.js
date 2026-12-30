@@ -14,7 +14,7 @@ import { getPublishedItemBySlug, getPublishedPostBySlug, getSettings, listPublis
 import { escapeHtml, renderMarkdown } from '../assets/js/markdown.js';
 import { safeDecode } from './safe-decode.js';
 import { trackDownload } from './track.js';
-import { applySiteBranding, applyHomeMeta, applyImageMeta, isFeatureEnabled } from './site-template.js';
+import { applySiteBranding, applyHomeMeta, applyImageMeta, isFeatureEnabled, isFeedbackEnabled } from './site-template.js';
 import { collectionTitle, findCollectionByLegacyPath, findCollectionByPath, renderCollectionIndex, renderCollectionItem, resolveCollections } from './collections.js';
 
 function formatDate(iso) {
@@ -22,7 +22,13 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function renderArticle(post, origin) {
+/** The article footer's link to the feedback form, naming the page it's about (#73). */
+function feedbackLink(settings, path) {
+  if (!isFeedbackEnabled(settings)) return '';
+  return `<p class="small muted"><a href="/feedback/?page=${encodeURIComponent(path)}" rel="nofollow">Feedback on this page</a></p>`;
+}
+
+function renderArticle(post, feedback) {
   const tags = (post.tags || [])
     .map((t) => `<a class="tag" href="/tags/?tag=${encodeURIComponent(t.slug)}">${escapeHtml(t.name)}</a>`)
     .join('');
@@ -61,6 +67,7 @@ function renderArticle(post, origin) {
     <footer class="article-footer">
       <div class="tag-list">${tags}</div>
       <p class="small muted" style="margin-top:1rem"><a href="/">← All posts</a></p>
+      ${feedback}
     </footer>
     ${renderRelated(post.related)}
   `;
@@ -144,7 +151,7 @@ export async function handlePostPage(request, url, env) {
     // would reload every embed and delay the route maps.
     // data-view marks the page as countable (#18): assets/js/main.js sends
     // one view beacon for it — see src/views.js.
-    .replace(/<article data-article>[\s\S]*?<\/article>/, `<article data-article data-ssr${viewAttr(post)}>${renderArticle(post, url.origin)}</article>`);
+    .replace(/<article data-article>[\s\S]*?<\/article>/, `<article data-article data-ssr${viewAttr(post)}>${renderArticle(post, feedbackLink(settings, `/posts/${encodeURIComponent(post.slug)}`))}</article>`);
 
   return new Response(html, {
     headers: {
@@ -256,7 +263,7 @@ export async function handleCollectionItemPage(request, url, env) {
     .replace('<meta property="og:title" content="" />', `<meta property="og:title" content="${escapeHtml(item.title)}" />`)
     .replace('<meta property="og:description" content="" />', `<meta property="og:description" content="${description}" />`)
     .replace('<link rel="canonical" href="/" />', `<link rel="canonical" href="${canonical}" />`)
-    .replace(/<article data-collection-item>[\s\S]*?<\/article>/, `<article data-collection-item${viewAttr(item)}>${renderCollectionItem(item, collection)}</article>`);
+    .replace(/<article data-collection-item>[\s\S]*?<\/article>/, `<article data-collection-item${viewAttr(item)}>${renderCollectionItem(item, collection, feedbackLink(settings, `${base}/${encodeURIComponent(item.slug)}`))}</article>`);
 
   return new Response(html, {
     headers: {

@@ -542,6 +542,7 @@ export const SETTINGS = {
   allow_raw_html: false,
   feed_full_content: false,
   analytics_enabled: true,
+  feedback_enabled: false,
   social_image_key: null,
   site_icon_key: null,
 };

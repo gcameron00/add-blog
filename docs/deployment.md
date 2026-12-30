@@ -156,6 +156,18 @@ In each site's zone: **Security → WAF → Rate limiting rules → Create rule*
 IP, e.g. 30 requests per 10 seconds, action **Block**. A normal reader sends one
 request per page. The free plan includes one such rule per zone.
 
+**0011 (reader feedback, #73) is additive only** — a new `feedback_recent` table holding
+a fingerprint of each message for 24 hours.
+
+**Reader feedback needs a Queue, on every site.** Every `[env.NAME]` block binds
+`FEEDBACK_QUEUE` to the Queue `add-blog-feedback` (previews: `add-blog-feedback-preview`),
+even where feedback is off, so deleting the Queue would break every site's deploy.
+`wrangler deploy` can look the Queue up first, so give `CLOUDFLARE_API_TOKEN` the account
+permission **Queues: Read**. Each site also binds `FEEDBACK_LIMIT`, a rate limiter, instead of using
+a second dashboard rule: the free plan has only one per zone, taken by the rule above.
+A new site copies both blocks, with its own unused `namespace_id`: sites that share one
+share a counter.
+
 Ordering between a migration and the code that needs it is now handled by the deploy
 workflow (migrations first, per site). Before #20 it was a manual step, and forgetting
 it — #19's code shipping ahead of 0008 — broke three live sites: a live Worker querying
@@ -227,6 +239,15 @@ ADMIN_HOST  = "blog-admin.gcameron.com" # Phase 2
 # [[env.gcameron.r2_buckets]]           # Phase 3 — this site's own bucket
 # binding = "MEDIA"
 # bucket_name = "gcameron-blog-media"
+
+[[env.gcameron.queues.producers]]       # Reader feedback (#73) — shared by every site
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.gcameron.ratelimits]]             # Reader feedback — namespace_id unique per site
+name = "FEEDBACK_LIMIT"
+namespace_id = "7301"
+simple = { limit = 3, period = 60 }
 
 # [env.gcameron.triggers]               # Phase 5f — src/cron.js, built; uncomment
 # crons = ["*/5 * * * *"]               # to turn on auto-publish for this site

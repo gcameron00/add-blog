@@ -65,6 +65,11 @@ export function isFeatureEnabled(settings, feature) {
   return !flags || flags.enabled !== false;
 }
 
+/** Reader feedback (#73, src/feedback.js) is opt-in: only a literal `true` turns it on. */
+export function isFeedbackEnabled(settings) {
+  return settings.feedback_enabled === true;
+}
+
 function navLink(url, name) {
   return `<a href="${escapeHtml(url)}">${escapeHtml(name)}</a>`;
 }
@@ -88,13 +93,14 @@ function renderHeaderNav(nav, collections) {
   return items.join('\n          ');
 }
 
-function renderFooterNav(nav, collections, includeAdmin) {
+function renderFooterNav(nav, collections, { includeAdmin, feedback }) {
   const items = FEATURE_ORDER.filter((key) => key !== 'posts' && nav.features[key].enabled !== false && nav.features[key].footer)
     .map((key) => navLink(FEATURE_HREF[key], FEATURE_LABEL[key]));
   items.push(...collectionNavLinks(collections, 'footer'));
   for (const link of nav.custom_links) {
     if (link.footer) items.push(navLink(link.url, link.name));
   }
+  if (feedback) items.push(navLink('/feedback/', 'Feedback'));
   if (includeAdmin) items.push('<a href="/admin/">Admin</a>');
   return items.join('\n          ');
 }
@@ -143,7 +149,7 @@ export function applySiteBranding(html, settings) {
   );
   out = out.replace(/<nav aria-label="Footer">([\s\S]*?)<\/nav>/, (_match, inner) => {
     const includeAdmin = inner.includes('href="/admin/"');
-    return `<nav aria-label="Footer">\n          ${renderFooterNav(nav, collections, includeAdmin)}\n        </nav>`;
+    return `<nav aria-label="Footer">\n          ${renderFooterNav(nav, collections, { includeAdmin, feedback: isFeedbackEnabled(settings) })}\n        </nav>`;
   });
 
   if (settings.admin_url) {

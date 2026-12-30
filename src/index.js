@@ -43,9 +43,13 @@
  * PREVIEW_MODE serves both surfaces from one hostname, for Cloudflare Previews
  * only — see isPreview() and isAdminRequest() below.
  *
- * #18 adds `POST /api/pagecounter` (src/views.js) — the one public-host route that
+ * #18 adds `POST /api/pagecounter` (src/views.js) — a public-host route that
  * writes to D1 without an identity: one aggregate view count per beacon,
  * nothing about the visitor. See that file for why it's shaped the way it is.
+ *
+ * #73 adds `/feedback/` (src/feedback.js) — the other anonymous write, off
+ * unless a site turns it on. It stores only a fingerprint in D1; the message
+ * goes to a Queue.
  */
 
 import { embedFrameSrcOrigins, embedImgSrcOrigins } from '../assets/js/markdown.js';
@@ -69,6 +73,7 @@ import { resolveAuthor } from './auth.js';
 import { handleAdminApi } from './admin-api.js';
 import { handleMcp } from './mcp.js';
 import { handleTrackView } from './views.js';
+import { handleFeedback, purgeFeedbackRecent } from './feedback.js';
 import { publishDuePosts } from './cron.js';
 import { getSettings } from './db.js';
 import { applyImageMeta, applySiteBranding, isFeatureEnabled } from './site-template.js';
@@ -312,6 +317,7 @@ export default {
           handleLegacyPostRedirect(url) ||
           (await handleLegacyCollectionRedirect(request, url, env)) ||
           handleWordpressFeedRedirect(url) ||
+          (await handleFeedback(request, url, env, admin)) ||
           (await handlePostPage(request, url, env)) ||
           (await handleCollectionItemPage(request, url, env)) ||
           (await handleCollectionIndexPage(request, url, env)) ||
@@ -349,5 +355,6 @@ export default {
   // sweep finishes; there is no request/response here to hang off instead.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(publishDuePosts(env));
+    ctx.waitUntil(purgeFeedbackRecent(env));
   },
 };

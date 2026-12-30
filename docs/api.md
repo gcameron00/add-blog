@@ -187,6 +187,21 @@ or not anything was counted, so it reveals nothing about which slugs exist or wh
 counting is on. A no-op on the admin host. Never edge-cached. See
 [architecture.md](architecture.md) §3.
 
+### `GET` / `POST /feedback/`
+
+The reader feedback form (#73, `src/feedback.js`): an HTML page, not JSON, that works
+without JavaScript. `404` unless the site's `feedback_enabled` setting is exactly `true`;
+always `404` on the admin host. Never cached.
+
+`GET` takes an optional `?page=<path>`, the page the feedback is about. `POST` takes a
+normal form body (at most 32 KB): `type` (`wrong`, `suggestion`, `unclear` or `other`),
+`text` (up to 2,000 characters), and optional `page`. Success is a `303` to
+`/feedback/?sent=1`. A problem shows the form again with the reader's words kept: `400`
+for a missing or invalid field, `429` for more than 3 posts a minute from one IP address
+or 50 messages in 24 hours for the site, `503` if the Queue is unavailable. A cross-site
+post gets `403`. A repeat within 24 hours, or a filled-in honeypot field, gets the normal
+`303` but isn't sent. See [architecture.md](architecture.md) §3.
+
 ### Non-JSON public routes
 
 | Route | Returns |
@@ -435,7 +450,7 @@ One post or collection item's numbers for the stats page's single-page view
 
 Settings keys: `site_title`, `site_description`, `site_url`, `admin_url`, `base_path`,
 `timezone`, `posts_per_page`, `allow_raw_html`, `social_image_key`, `site_icon_key`,
-`analytics_enabled`, `feed_full_content`, `nav_config`, `about_content`,
+`analytics_enabled`, `feedback_enabled`, `feed_full_content`, `nav_config`, `about_content`,
 `style_guide`, `collections` (the custom-content-type registry, migrations/
 0008_collections.sql — see [architecture.md](architecture.md) §3; validated by
 `validateCollections` on write). `PUT` only touches keys present in the

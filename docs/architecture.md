@@ -292,9 +292,21 @@ row whose `updated_at` is the editor's conflict token. The path is deliberately 
 it was `/api/track`, which blockers' generic filter rules match. That only helps against
 URL-based rules; a blocker that drops every `sendBeacon` request (as one Safari extension
 tested does) still stops the count, so readers running one aren't counted, an accepted
-limit. `/api/pagecounter` is the only
-anonymous D1 write path; see §6 and [deployment.md](deployment.md) for the rate-limit
-rule in front of it.
+limit. `/api/pagecounter` and `/feedback/` are the only anonymous D1 write paths; see §6
+and [deployment.md](deployment.md) for the rate-limit rule in front of the counter.
+
+**Reader feedback (#73)** is opt-in per site (`feedback_enabled`, off by default). With it
+on, the footer and each post and collection item link to `/feedback/`, a form that works
+without JavaScript (`src/feedback.js`). Each message goes through the Queue
+`add-blog-feedback`, shared by all sites, to a separate private Worker (repo
+`add-blog-feedback`, `blog-feedback.gcameron.com`), whose README defines the message
+format. It carries the type, text, page path, browser language, time and site; the site
+name comes from `PUBLIC_HOST`, not from the request. No IP address or browser details are
+sent. This site stores only a SHA-256 fingerprint of each message in `feedback_recent`,
+for 24 hours, to refuse repeats and count the cap of 50 a day. The IP address is used
+only as the key of the `FEEDBACK_LIMIT` rate limiter (3 a minute). The setting is checked
+on every request, so turning it off closes the form at once, but links on cached post
+pages can stay for up to about an hour.
 
 ### Design notes
 
@@ -522,7 +534,8 @@ happens on write, a sanitiser bug is contained to the posts written while it was
 and is fixed by a re-render migration.
 
 **Other measures.** All write endpoints require `Content-Type: application/json` and a
-same-origin `Origin` header — except the public `POST /api/pagecounter` (#18), which takes
+same-origin `Origin` header — except the public `POST /feedback/` (#73), an HTML form post
+with its own limits (§3), and `POST /api/pagecounter` (#18), which takes
 `sendBeacon`'s `text/plain` body; it still rejects a cross-site `Origin`, writes
 only an aggregate count, and relies on a Cloudflare rate-limiting rule rather than
 per-identity limits, since it has no identity. Per-identity rate limits on writes and uploads. Upload

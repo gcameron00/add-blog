@@ -27,8 +27,8 @@ import { resolveCollections } from './collections.js';
 // social_image_key (#14) is every public page's og:image (applyImageMeta).
 // collections (migrations/0008) renders into the header/footer nav
 // (src/site-template.js) same as nav_config, so a change there needs the
-// same purge.
-const BRANDING_KEYS = new Set(['site_title', 'site_description', 'admin_url', 'nav_config', 'about_content', 'site_icon_key', 'social_image_key', 'collections']);
+// same purge. feedback_enabled adds or removes the footer's Feedback link.
+const BRANDING_KEYS = new Set(['site_title', 'site_description', 'admin_url', 'nav_config', 'about_content', 'site_icon_key', 'social_image_key', 'collections', 'feedback_enabled']);
 
 // Exported so src/mcp-tools.js's `update_site_settings` validates against
 // the exact same allow-list — one list, not two that can drift apart.
@@ -43,6 +43,7 @@ export const KNOWN_KEYS = new Set([
   'allow_raw_html',
   'feed_full_content',
   'analytics_enabled',
+  'feedback_enabled',
   'social_image_key',
   'site_icon_key',
   // Phase 6 — the source `blog://style-guide` reads from (docs/mcp.md). A

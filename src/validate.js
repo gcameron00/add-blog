@@ -330,7 +330,7 @@ const RESERVED_TOP_LEVEL_PATHS = new Set([
   '/', '/posts', '/post', '/archive', '/tags', '/about', '/admin', '/api',
   '/media', '/mcp', '/health', '/assets',
   '/feed.xml', '/atom.xml', '/rss.xml', '/sitemap.xml', '/robots.txt',
-  '/collection', '/collection-item',
+  '/collection', '/collection-item', '/feedback',
 ]);
 
 function validateCollectionPath(path, field) {

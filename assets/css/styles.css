@@ -735,6 +735,19 @@ label { font-size: var(--text-sm); font-weight: 550; display: block; margin-bott
 
 .btn--sm { min-height: 1.85rem; padding: var(--sp-1) var(--sp-3); font-size: var(--text-xs); }
 
+/* --- Feedback form (src/feedback.js) --------------------------------------- */
+
+.feedback { padding: var(--sp-7) 0; }
+.feedback-form { display: grid; gap: var(--sp-5); margin-top: var(--sp-5); }
+.feedback-form p { margin: 0; }
+.feedback-form fieldset { border: 0; margin: 0; padding: 0; }
+.feedback-form legend { font-size: var(--text-sm); font-weight: 550; padding: 0; margin-bottom: var(--sp-2); }
+.feedback-form__option { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-base); font-weight: 400; padding: var(--sp-1) 0; margin: 0; }
+/* 1rem or more, or iOS Safari zooms the page when the field gets focus. */
+.feedback-form textarea { font-size: var(--text-base); resize: vertical; }
+.feedback-form .btn { justify-self: start; }
+.feedback-form__error { color: var(--danger); background: var(--danger-bg); border: 1px solid currentColor; border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); }
+
 /* --- States --------------------------------------------------------------- */
 
 .empty-state {

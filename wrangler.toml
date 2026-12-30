@@ -72,6 +72,18 @@ database_id = "50455d78-b9b4-4d74-bc57-4798b58dc99b"
 binding = "MEDIA"
 bucket_name = "gcameron-blog-media"
 
+# Reader feedback (#73, src/feedback.js) — off until the site's own setting turns
+# it on, but bound on every site. The Queue is shared and must exist before a
+# deploy. Each rate limiter's namespace_id is its counter, so it must be unique.
+[[env.gcameron.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.gcameron.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7301"
+simple = { limit = 3, period = 60 }
+
 # Deliberately repeated rather than relied on as inherited from the
 # top-level [assets] above — production kept serving static assets for
 # /admin/* without ever invoking the Worker (confirmed with Development Mode
@@ -126,6 +138,15 @@ database_id = "d0975137-0e65-44fe-b0d4-d0ef0533d3d5"
 binding = "MEDIA"
 bucket_name = "blogtest-blog-media"
 
+[[env.blogtest.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.blogtest.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7302"
+simple = { limit = 3, period = 60 }
+
 [env.blogtest.assets]
 directory = "."
 binding = "ASSETS"
@@ -162,6 +183,16 @@ database_id = "3277f000-552b-478c-8c33-23b8d64ce57a"
 binding = "MEDIA"
 bucket_name = "blogtest-blog-media-preview"
 
+# Nothing reads this Queue: check messages in the dashboard. Never production's.
+[[env.blogtest.previews.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback-preview"
+
+[[env.blogtest.previews.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7307"
+simple = { limit = 3, period = 60 }
+
 [env.blogtest.previews.observability.logs]
 enabled = true
 invocation_logs = true
@@ -183,6 +214,15 @@ database_id = "69a7dbd7-0d8a-49ea-88a1-ab4ac6134dde"
 [[env.laaxrun.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "laaxrun-blog-media"
+
+[[env.laaxrun.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.laaxrun.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7303"
+simple = { limit = 3, period = 60 }
 
 [env.laaxrun.assets]
 directory = "."
@@ -219,6 +259,15 @@ database_id = "73ceef8a-4a19-4d95-a04d-19c6dd0057df"
 [[env.laax-ski.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "laax-ski-media"
+
+[[env.laax-ski.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.laax-ski.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7304"
+simple = { limit = 3, period = 60 }
 
 # Deliberately repeated rather than relied on as inherited from the
 # top-level [assets] above — production kept serving static assets for
@@ -272,6 +321,15 @@ database_id = "7c3c491a-3849-4f7d-bb48-0b3338be5083"
 binding = "MEDIA"
 bucket_name = "caitlin-ski-blog-media"
 
+[[env.caitlin-ski.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.caitlin-ski.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7305"
+simple = { limit = 3, period = 60 }
+
 [env.caitlin-ski.assets]
 directory = "."
 binding = "ASSETS"
@@ -307,6 +365,15 @@ database_id = "9de11ef4-e0ed-40a2-84e7-440b3136a7e3"
 [[env.allaboutthevibes.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "allaboutthevibes-blog-media"
+
+[[env.allaboutthevibes.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.allaboutthevibes.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7306"
+simple = { limit = 3, period = 60 }
 
 [env.allaboutthevibes.assets]
 directory = "."

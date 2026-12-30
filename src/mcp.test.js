@@ -372,6 +372,34 @@ describe('update_site_settings — collections has a real schema, not {}', () =>
   });
 });
 
+describe('update_site_settings — on/off settings', () => {
+  const update = (args) => rpc(owner, 'tools/call', { name: 'update_site_settings', arguments: args });
+  const stored = (key) => env.DB.prepare(`SELECT value FROM settings WHERE key = ?`).bind(key).first('value');
+
+  it('declares them as booleans', async () => {
+    const { body } = await rpc(owner, 'tools/list');
+    const { properties } = body.result.tools.find((t) => t.name === 'update_site_settings').inputSchema;
+    for (const key of ['allow_raw_html', 'feed_full_content', 'analytics_enabled', 'feedback_enabled']) {
+      expect(properties[key]).toEqual({ type: 'boolean' });
+    }
+  });
+
+  it('stores the text "true" and "false" as real booleans', async () => {
+    await update({ feedback_enabled: 'true' });
+    expect(await stored('feedback_enabled')).toBe('true'); // JSON true, not '"true"'
+    await update({ feedback_enabled: 'false' });
+    expect(await stored('feedback_enabled')).toBe('false');
+  });
+
+  it('refuses anything else and leaves the setting alone', async () => {
+    await update({ feedback_enabled: false });
+    for (const value of ['yes', 1, null]) {
+      expect((await update({ feedback_enabled: value })).body.result.isError).toBe(true);
+    }
+    expect(await stored('feedback_enabled')).toBe('false');
+  });
+});
+
 describe('create_post / update_post — post_type and type_fields', () => {
   it('create_post accepts a configured post_type and type_fields', async () => {
     await setCollectionsSetting([PROJECT_COLLECTION]);

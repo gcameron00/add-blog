@@ -256,6 +256,8 @@ database_id = "03b10262-487f-4f53-bf49-44bb7f0bd0b1"
 [[env.bigquestions.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "bigquestions-blog-media"
+# Created in the EU jurisdiction: without this, the deploy can't find the bucket.
+jurisdiction = "eu"
 
 [[env.bigquestions.queues.producers]]
 binding = "FEEDBACK_QUEUE"

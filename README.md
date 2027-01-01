@@ -143,7 +143,8 @@ with D1 keeping the metadata row that points at each R2 object.
 │   ├── api.md                 HTTP API contract
 │   ├── mcp.md                 MCP server design and tool catalog
 │   ├── deployment.md          Cloudflare setup runbook
-│   └── implementation-plan.md Phased build-out
+│   ├── implementation-plan.md Phased build-out
+│   └── lessons.md             Rules learnt from errors in earlier projects
 ├── src/
 │   ├── index.js              The Worker: hostname router, headers, /health, dispatch
 │   ├── db.js                 D1 queries → docs/api.md response shapes
@@ -247,3 +248,4 @@ push. See [`docs/deployment.md`](docs/deployment.md) for the exact steps and the
 - [MCP server](docs/mcp.md) — transport, auth, tools, resources
 - [Deployment runbook](docs/deployment.md) — D1, R2, DNS, Access, Managed OAuth
 - [Implementation plan](docs/implementation-plan.md) — phases, deliverables, decisions
+- [Lessons](docs/lessons.md) — rules learnt from errors in earlier projects

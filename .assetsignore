@@ -5,6 +5,7 @@
 wrangler.toml
 wrangler.preview-migrations.toml
 README.md
+CLAUDE.md
 # wrangler-action installs wrangler into the checkout at deploy time;
 # without these the 122 MiB workerd binary fails the 25 MiB asset limit
 node_modules

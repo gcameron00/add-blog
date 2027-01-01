@@ -276,8 +276,7 @@ not_found_handling = "404-page"
 ADMIN_HOST = "blog-admin.bigquestions.science"
 PUBLIC_HOST = "bigquestions.science"
 ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
-# TODO before merging: the AUD tag of the blog-admin.bigquestions.science Access application.
-ACCESS_AUD = "TODO-ACCESS-AUD"
+ACCESS_AUD = "170de33674e6a785e9228ebd4cc4dd2cfbc8b7f24409818f59e77f07e830b2bc"
 
 [env.bigquestions.triggers]
 crons = ["*/5 * * * *"]

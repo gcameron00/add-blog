@@ -291,13 +291,17 @@ export async function insertPost(db, post) {
 }
 
 export async function updatePostRow(db, id, fields) {
+  if (!Object.keys(fields).length) return;
+  await updatePostStatement(db, id, fields).run();
+}
+
+/** The same update as a statement, for a `db.batch()`. `fields` must not be empty. */
+export function updatePostStatement(db, id, fields) {
   const columns = Object.keys(fields);
-  if (!columns.length) return;
   const set = columns.map((c) => `${c} = ?`).join(', ');
-  await db
+  return db
     .prepare(`UPDATE posts SET ${set} WHERE id = ?`)
-    .bind(...columns.map((c) => fields[c]), id)
-    .run();
+    .bind(...columns.map((c) => fields[c]), id);
 }
 
 export async function deletePostRow(db, id) {

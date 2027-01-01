@@ -59,7 +59,8 @@ console.error.**
   last run finished. Make each write harmless when repeated.
 - **Check:** Make the database call fail once in a test, run the job again, and
   check that nothing is lost or done twice.
-- **In this repo:** `src/cron.js` looks for posts that are due on every run.
+- **In this repo:** `src/cron.js` looks for posts that are due on every run, and
+  saves each post and its log entry together.
 
 ## filters-closed-to-crawlers (crawlers)
 

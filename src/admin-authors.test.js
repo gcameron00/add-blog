@@ -212,6 +212,11 @@ describe('DELETE /api/admin/authors/:id', () => {
     expect(await resolveAuthor(env.DB, 'self-delete@mysite.com')).toBeTruthy();
   });
 
+  it('404s an id with broken percent-encoding', async () => {
+    const res = await call(owner, 'DELETE', '/api/admin/authors/%8A');
+    expect(res.status).toBe(404);
+  });
+
   it('404s an unknown id', async () => {
     const res = await call(owner, 'DELETE', '/api/admin/authors/not-a-real-id');
     expect(res.status).toBe(404);

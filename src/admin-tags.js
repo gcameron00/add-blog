@@ -28,7 +28,7 @@ import {
   tagSlugExists,
   updateTagRow,
 } from './admin-db.js';
-import { apiError, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
+import { apiError, pathParam, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
 import { slugify } from '../assets/js/markdown.js';
 import { validateTagName, validateTagSlug } from './validate.js';
@@ -155,7 +155,7 @@ export async function handleTagsApi(request, url, ctxBundle) {
 
     const idMatch = rest.match(/^\/(.+)$/);
     if (idMatch) {
-      const id = decodeURIComponent(idMatch[1]);
+      const id = pathParam(idMatch[1]);
       if (request.method === 'PATCH') return patchHandler(request, env, identity, id);
       if (request.method === 'DELETE') return deleteHandler(env, identity, id);
     }

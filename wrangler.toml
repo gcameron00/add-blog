@@ -239,6 +239,49 @@ ACCESS_AUD = "6719ab61e2f787e9c927c480091b6428f4b594f3dc2cd730b1c72244b689337c"
 [env.laaxrun.triggers]
 crons = ["*/5 * * * *"]
 
+# --- bigquestions.science ---------------------------------------------------
+
+[env.bigquestions]
+name = "bigquestions-blog"
+routes = [
+  { pattern = "bigquestions.science",            custom_domain = true },
+  { pattern = "blog-admin.bigquestions.science", custom_domain = true },
+]
+
+[[env.bigquestions.d1_databases]]
+binding = "DB"
+database_name = "bigquestions-blog"
+database_id = "03b10262-487f-4f53-bf49-44bb7f0bd0b1"
+
+[[env.bigquestions.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "bigquestions-blog-media"
+
+[[env.bigquestions.queues.producers]]
+binding = "FEEDBACK_QUEUE"
+queue = "add-blog-feedback"
+
+[[env.bigquestions.ratelimits]]
+name = "FEEDBACK_LIMIT"
+namespace_id = "7308"
+simple = { limit = 3, period = 60 }
+
+[env.bigquestions.assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[env.bigquestions.vars]
+ADMIN_HOST = "blog-admin.bigquestions.science"
+PUBLIC_HOST = "bigquestions.science"
+ACCESS_TEAM_DOMAIN = "grahamcameron.cloudflareaccess.com"
+# TODO before merging: the AUD tag of the blog-admin.bigquestions.science Access application.
+ACCESS_AUD = "TODO-ACCESS-AUD"
+
+[env.bigquestions.triggers]
+crons = ["*/5 * * * *"]
+
 # --- laax.ski -------------------------------------------------------
 
 [env.laax-ski]

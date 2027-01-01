@@ -7,6 +7,7 @@
  */
 
 import { can } from './auth.js';
+import { safeDecode } from './safe-decode.js';
 import { ValidationError } from './validate.js';
 
 export function apiError(status, code, message, extra = {}) {
@@ -32,6 +33,13 @@ export async function withErrors(fn) {
     console.error(`Unexpected error: ${err.message}`, err);
     return apiError(500, 'internal_error', 'Unexpected error.');
   }
+}
+
+/** Decodes an id or key taken from the request path. Broken percent-encoding (`%8A`) is a 404, like any other unknown id. Call it inside withErrors. */
+export function pathParam(value) {
+  const decoded = safeDecode(value);
+  if (decoded === null) apiFail(404, 'not_found', 'Not found.');
+  return decoded;
 }
 
 export function requireSameOrigin(request, url) {

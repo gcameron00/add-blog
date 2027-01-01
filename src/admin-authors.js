@@ -42,7 +42,7 @@ import {
   reassignPosts,
   updateAuthorRow,
 } from './admin-db.js';
-import { apiError, apiFail, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
+import { apiError, apiFail, pathParam, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
 import { validateAuthorBio, validateAuthorEmail, validateAuthorName, validateAuthorRole } from './validate.js';
 
@@ -186,7 +186,7 @@ export async function handleAuthorsApi(request, url, ctxBundle) {
 
     const idMatch = rest.match(/^\/(.+)$/);
     if (idMatch) {
-      const id = decodeURIComponent(idMatch[1]);
+      const id = pathParam(idMatch[1]);
       if (request.method === 'PATCH') return patchHandler(request, env, identity, id);
       if (request.method === 'DELETE') return deleteHandler(env, identity, id);
     }

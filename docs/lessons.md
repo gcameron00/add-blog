@@ -15,7 +15,8 @@ As of: 2027-01-01T10:26:29Z (the newest `updated_at` copied)
 - **Check:** Request a path with a broken parameter, such as `/items/%8A` or
   `/items/%E0%A4%A`, on every route that takes one. Expect 404.
 - **In this repo:** `safeDecode` in `src/safe-decode.js`; the caller answers
-  404 when it returns null.
+  404 when it returns null. In the admin API, `pathParam` in
+  `src/admin-http.js` does both.
 
 ## bad-input-is-a-4xx (input)
 

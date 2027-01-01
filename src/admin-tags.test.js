@@ -157,6 +157,11 @@ describe('DELETE /api/admin/tags/:id', () => {
     expect(row).toBeFalsy();
   });
 
+  it('404s an id with broken percent-encoding', async () => {
+    const res = await call(owner, 'DELETE', '/api/admin/tags/%8A');
+    expect(res.status).toBe(404);
+  });
+
   it('404s an unknown id', async () => {
     const res = await call(owner, 'DELETE', '/api/admin/tags/not-a-real-id');
     expect(res.status).toBe(404);

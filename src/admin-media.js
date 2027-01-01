@@ -29,7 +29,7 @@ import {
   listSettingsReferencingMedia,
   updateMediaRow,
 } from './admin-db.js';
-import { apiError, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
+import { apiError, pathParam, readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
 import { buildMediaKey, detectDimensions, sanitizeFilename, sha256Hex } from './media-parse.js';
 import { hasLocation } from './photo-location.js';
@@ -246,11 +246,11 @@ export async function handleMediaApi(request, url, ctxBundle) {
     }
 
     const usageMatch = rest.match(/^\/(.+)\/usage$/);
-    if (usageMatch && request.method === 'GET') return usageHandler(env, decodeURIComponent(usageMatch[1]));
+    if (usageMatch && request.method === 'GET') return usageHandler(env, pathParam(usageMatch[1]));
 
     const keyMatch = rest.match(/^\/(.+)$/);
     if (keyMatch) {
-      const key = decodeURIComponent(keyMatch[1]);
+      const key = pathParam(keyMatch[1]);
       if (request.method === 'PATCH') return patchHandler(request, env, identity, key);
       if (request.method === 'DELETE') return deleteHandler(url, env, identity, key);
     }

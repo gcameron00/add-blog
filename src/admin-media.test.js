@@ -284,6 +284,13 @@ describe('PATCH /api/admin/media/:key', () => {
     expect(data.alt).toBe('new alt text');
   });
 
+  it('404s a key with broken percent-encoding', async () => {
+    for (const [method, path] of [['DELETE', '%8A'], ['GET', '%8A/usage']]) {
+      const res = await callMedia(owner, jsonReq(method, `/api/admin/media/${path}`));
+      expect(res.status).toBe(404);
+    }
+  });
+
   it('404s an unknown key', async () => {
     const res = await callMedia(owner, jsonReq('PATCH', '/api/admin/media/does/not/exist.png', { body: { alt: 'x' } }));
     expect(res.status).toBe(404);

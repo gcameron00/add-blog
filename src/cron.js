@@ -9,8 +9,8 @@
  * via='cron' — a `via` migrations/0003_audit_via_cron.sql added, since
  * the original CHECK only allowed 'ui'/'mcp'/'api'.
  */
-import { getDueScheduledPosts, updatePostRow } from './admin-db.js';
-import { writeAuditLog } from './audit.js';
+import { getDueScheduledPosts, updatePostStatement } from './admin-db.js';
+import { auditLogStatement } from './audit.js';
 import { purgePostUrls } from './cache-purge.js';
 
 export async function publishDuePosts(env) {
@@ -20,20 +20,24 @@ export async function publishDuePosts(env) {
   const due = await getDueScheduledPosts(env.DB, now);
 
   for (const post of due) {
-    await updatePostRow(env.DB, post.id, {
-      status: 'published',
-      published_at: post.published_at || post.scheduled_for || now,
-      scheduled_for: null,
-      updated_at: now,
-    });
-    await writeAuditLog(env.DB, {
-      actor: 'system',
-      via: 'cron',
-      action: 'post.publish',
-      entity: 'post',
-      entityId: post.id,
-      detail: { title: post.title, scheduled_for: post.scheduled_for },
-    });
+    // Saved together or not at all: if this fails, the post is still
+    // scheduled and the next run starts it again from the beginning.
+    await env.DB.batch([
+      updatePostStatement(env.DB, post.id, {
+        status: 'published',
+        published_at: post.published_at || post.scheduled_for || now,
+        scheduled_for: null,
+        updated_at: now,
+      }),
+      auditLogStatement(env.DB, {
+        actor: 'system',
+        via: 'cron',
+        action: 'post.publish',
+        entity: 'post',
+        entityId: post.id,
+        detail: { title: post.title, scheduled_for: post.scheduled_for },
+      }),
+    ]);
     if (env.PUBLIC_HOST) {
       await purgePostUrls(`https://${env.PUBLIC_HOST}`, {
         slug: post.slug,

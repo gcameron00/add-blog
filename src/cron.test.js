@@ -62,6 +62,26 @@ describe('publishDuePosts', () => {
     expect(auditRow).toMatchObject({ actor: 'system', via: 'cron' });
   });
 
+  it('leaves the post scheduled when its log entry fails, and the next run does both', async () => {
+    const post = await createScheduledPost(new Date(Date.now() - 60_000).toISOString());
+    const status = async () => (await env.DB.prepare(`SELECT status FROM posts WHERE id = ?`).bind(post.id).first()).status;
+    const DB = {
+      prepare: (sql) => env.DB.prepare(sql.replace('INSERT INTO audit_log', 'INSERT INTO no_such_table')),
+      batch: (statements) => env.DB.batch(statements),
+    };
+
+    await expect(publishDuePosts({ ...env, DB })).rejects.toThrow();
+    expect(await status()).toBe('scheduled');
+
+    await publishDuePosts(env);
+    expect(await status()).toBe('published');
+    const { results } = await env.DB
+      .prepare(`SELECT id FROM audit_log WHERE entity_id = ? AND via = 'cron'`)
+      .bind(post.id)
+      .all();
+    expect(results).toHaveLength(1);
+  });
+
   it('leaves a post scheduled for the future untouched', async () => {
     const future = new Date(Date.now() + 3_600_000).toISOString();
     const post = await createScheduledPost(future);

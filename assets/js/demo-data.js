@@ -545,6 +545,10 @@ export const SETTINGS = {
   feedback_enabled: false,
   social_image_key: null,
   site_icon_key: null,
+  accent_light: null,
+  accent_dark: null,
+  header_light: null,
+  header_dark: null,
 };
 
 export const ACTIVITY = [

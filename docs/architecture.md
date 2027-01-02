@@ -475,6 +475,8 @@ minutes, never permanent staleness.
 > each collection's index page, `/site.webmanifest`, the feeds and the sitemap. It's still
 > limited to the data centre that handled the request, and an MCP client's requests may
 > come from a different part of the world than the site's readers.
+> The site colours (#101) are branding keys too. They're in every page's HTML, so a post or
+> item page shows the old ones until its stored copy expires, up to an hour later.
 > `src/edge-cache.js` also keeps each handler's own `Cache-Control` with the stored copy
 > and restores it on a hit, because Cloudflare applies the zone's Browser Cache TTL
 > (4 hours by default) to what the Cache API returns.

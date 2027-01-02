@@ -11,6 +11,7 @@
  */
 
 import * as api from './api.js';
+import { accentContrast, accentPalette, cleanColour, COLOUR_KEYS, headerPalette, MIN_CONTRAST } from './colours.js';
 import {
   el, clear, append, icon, timeEl, formatDateTime, formatRelative,
   formatBytes, renderError, renderEmpty, isSidebarCollapsed, setSidebarCollapsed,
@@ -1582,6 +1583,88 @@ async function initCollections() {
   });
 }
 
+/* --- Site colours (#101) -----------------------------------------------------
+ * Four optional text fields, which the settings form loads and saves like any
+ * other. This adds the colour picker and Clear button beside each, a contrast
+ * warning as you type, and a preview of both themes built from the same
+ * functions the public site uses (colours.js). The server has the final say.
+ * -------------------------------------------------------------------------- */
+
+const styleText = (palette) => Object.entries(palette).map(([name, value]) => `${name}:${value}`).join(';');
+
+function colourPreview(theme, { accent, header, title, iconKey }) {
+  const headerStyle = header ? `${styleText(headerPalette(header))};background:${header};border-bottom-color:var(--bg-inset)` : null;
+  const mark = iconKey
+    ? el('img', { class: 'brand-mark', src: `/media/${iconKey}`, alt: '' })
+    : icon('check', 'colour-preview__tick');
+  return el('div', { class: `colour-preview colour-preview--${theme}`, style: accent ? styleText(accentPalette(theme, accent)) : null }, [
+    el('div', { class: 'site-header', style: headerStyle }, [
+      el('span', { class: 'brand' }, [mark, title]),
+      el('div', { class: 'site-nav' }, [
+        // No href: these only show the colours, they don't go anywhere.
+        el('a', { 'aria-current': 'page', style: header ? 'text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.4em' : null, text: 'Posts' }),
+        el('a', { text: 'About' }),
+      ]),
+    ]),
+    el('div', { class: 'colour-preview__page' }, [
+      el('p', {}, ['Body text with ', el('a', { text: 'a link' }), ' in it.']),
+      el('div', { class: 'colour-preview__row' }, [
+        el('span', { class: 'btn btn--sm btn--primary', text: 'Button' }),
+        el('span', { class: 'tag tag--active', text: 'Tag' }),
+      ]),
+    ]),
+  ]);
+}
+
+function initColours(form) {
+  const previews = form.querySelector('[data-colour-previews]');
+  if (!previews) return;
+
+  function draw() {
+    const shared = { title: form.elements.site_title.value || 'Blog title', iconKey: form.elements.site_icon_key.value };
+    append(clear(previews), ['light', 'dark'].map((theme) => colourPreview(theme, {
+      ...shared,
+      accent: cleanColour(form.elements[`accent_${theme}`].value.trim()),
+      header: cleanColour(form.elements[`header_${theme}`].value.trim()),
+    })));
+  }
+
+  for (const key of COLOUR_KEYS) {
+    const row = form.querySelector(`[data-colour="${key}"]`);
+    const text = form.elements[key];
+    const picker = row.querySelector('[type="color"]');
+    const clearButton = row.querySelector('button');
+    const error = document.getElementById(`${key}-error`);
+    const [part, theme] = key.split('_');
+
+    const refresh = () => {
+      const value = text.value.trim();
+      const colour = cleanColour(value);
+      let problem = '';
+      if (value && !colour) problem = 'Use a colour like #2a2f8f.';
+      else if (colour && part === 'accent' && accentContrast(theme, colour) < MIN_CONTRAST) {
+        problem = `Too close to the page background to read. Try a ${theme === 'light' ? 'darker' : 'lighter'} colour.`;
+      }
+      error.textContent = problem;
+      text.setAttribute('aria-invalid', String(Boolean(problem)));
+      // A picker can't be empty, so an unset one shows the colour in use today.
+      picker.value = colour || COLOUR_DEFAULTS[key];
+      clearButton.hidden = !value;
+      draw();
+    };
+
+    text.addEventListener('input', refresh);
+    picker.addEventListener('input', () => { text.value = picker.value; refresh(); });
+    clearButton.addEventListener('click', () => { text.value = ''; refresh(); text.focus(); });
+    refresh();
+  }
+  form.elements.site_title.addEventListener('input', draw);
+  form.elements.site_icon_key.addEventListener('change', draw);
+}
+
+// Today's look, from styles.css: --accent and --bg.
+const COLOUR_DEFAULTS = { accent_light: '#2563eb', accent_dark: '#60a5fa', header_light: '#ffffff', header_dark: '#0b1120' };
+
 async function initSettings() {
   const form = document.querySelector('[data-settings-form]');
   const reset = document.querySelector('[data-reset-demo]');
@@ -1628,6 +1711,7 @@ async function initSettings() {
         preview.append(el('span', { text: 'Default' }));
       }
       if (remove) remove.hidden = !input.value;
+      input.dispatchEvent(new Event('change')); // for the colour preview's header
     }
     renderPreview();
     pick?.addEventListener('click', () => openMediaPicker({
@@ -1643,6 +1727,7 @@ async function initSettings() {
   }
   initMediaSetting('site_icon_key', 'icon');
   initMediaSetting('social_image_key', 'social');
+  initColours(form);
 
   // nav_config isn't a plain form field (see the block comment above
   // initSettings) — loaded and re-serialized separately from the generic

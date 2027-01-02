@@ -5,6 +5,7 @@
  * validate a whole body in a line or two and let one catch produce the 400.
  */
 
+import { accentContrast, cleanColour, MIN_CONTRAST } from '../assets/js/colours.js';
 import { FIELD_DISPLAYS, LAYOUTS, resolveCollections } from './collections.js';
 
 export class ValidationError extends Error {
@@ -194,6 +195,32 @@ export function validateNavConfig(navConfig) {
   }
 
   return navConfig;
+}
+
+/**
+ * One of the site colour settings (#101). Returns what to store: the colour in
+ * lower case, or null to clear it (the settings form sends '' for that). Only
+ * `#rrggbb` gets through, since the value is written into a style block.
+ */
+export function validateColour(key, value) {
+  if (value === null || value === '') return null;
+  const colour = cleanColour(value);
+  if (!colour) throw new ValidationError(`${key} must be a colour like #2a2f8f, or empty to clear it.`, key);
+
+  // A header needs no such check: its text colour is chosen to suit it.
+  const [part, theme] = key.split('_');
+  if (part === 'accent') {
+    const ratio = accentContrast(theme, colour);
+    if (ratio < MIN_CONTRAST) {
+      // Rounded down, so that 4.48 isn't reported as a passing 4.5.
+      const shown = (Math.floor(ratio * 10) / 10).toFixed(1);
+      throw new ValidationError(
+        `${key} ${colour} is too close to the ${theme} page background: its contrast is ${shown} to 1, and links need at least ${MIN_CONTRAST} to 1. Try a ${theme === 'light' ? 'darker' : 'lighter'} colour.`,
+        key
+      );
+    }
+  }
+  return colour;
 }
 
 const ABOUT_CONTENT_MAX_BYTES = 20 * 1024;

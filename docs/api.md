@@ -451,7 +451,8 @@ One post or collection item's numbers for the stats page's single-page view
 Settings keys: `site_title`, `site_description`, `site_url`, `admin_url`, `base_path`,
 `timezone`, `posts_per_page`, `allow_raw_html`, `social_image_key`, `site_icon_key`,
 `analytics_enabled`, `feedback_enabled`, `feed_full_content`, `nav_config`, `about_content`,
-`style_guide`, `collections` (the custom-content-type registry, migrations/
+`style_guide`, `accent_light`, `accent_dark`, `header_light`, `header_dark`, `collections` (the
+custom-content-type registry, migrations/
 0008_collections.sql — see [architecture.md](architecture.md) §3; validated by
 `validateCollections` on write). `PUT` only touches keys present in the
 request body — not a literal full-replace — since the settings form only submits the
@@ -462,6 +463,22 @@ every save.
 `allow_raw_html`, `feed_full_content`, `analytics_enabled` and `feedback_enabled` must be
 `true` or `false`; the text `"true"`/`"false"`, which some MCP clients send, is stored as
 a boolean, and anything else is a `400`.
+
+`accent_light`, `accent_dark`, `header_light` and `header_dark` (#101) are the site's own
+colours, each `#rrggbb`, or `null` or `""` to go back to the default. Each theme and part is
+independent: one that isn't set keeps the standard look. They apply to the public site only.
+
+| Setting | Colours |
+| --- | --- |
+| `accent_light`, `accent_dark` | Links, buttons, tags and the focus ring. Hover, tint and border shades are worked out from it |
+| `header_light`, `header_dark` | The header bar, as a solid colour. Its text turns light or dark to suit, and the focus ring inside it follows the text |
+
+Anything but `#rrggbb` is a `400`. So is an accent with a contrast below 4.5 to 1 against its
+theme's page background, and the message gives the measured figure. A header colour is never
+refused for contrast. `assets/js/colours.js` does the working out for both the Worker and the
+admin's preview; `src/site-template.js` writes the result into each page as a `<style>` block
+and sets `<meta name="theme-color">`, and `src/manifest.js` uses the light value (the header's,
+else the accent's).
 
 `site_icon_key` is an R2 media key, same shape as a post's `cover_key` — set via
 admin/settings/index.html's "Brand icon" field (the same library picker the editor's

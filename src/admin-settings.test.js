@@ -147,6 +147,53 @@ describe('PUT /api/admin/settings', () => {
   });
 });
 
+describe('site colours (#101)', () => {
+  const put = async (body) => {
+    const res = await call(await identityFor('grant@mysite.com'), 'PUT', { body });
+    return { status: res.status, ...(await res.json()) };
+  };
+
+  it('stores all four, in lower case', async () => {
+    const { status, data } = await put({ accent_light: '#2A2F8F', accent_dark: '#a5abff', header_light: '#2a2f8f', header_dark: '#1b1f5e' });
+    expect(status).toBe(200);
+    expect(data).toMatchObject({ accent_light: '#2a2f8f', accent_dark: '#a5abff', header_light: '#2a2f8f', header_dark: '#1b1f5e' });
+  });
+
+  it('clears one with null or an empty string, leaving the rest', async () => {
+    await put({ accent_light: '#2a2f8f', header_light: '#2a2f8f', header_dark: '#1b1f5e' });
+    const { data } = await put({ accent_light: null, header_light: '' });
+    expect(data).toMatchObject({ accent_light: null, header_light: null, header_dark: '#1b1f5e' });
+  });
+
+  it('refuses anything but #rrggbb, naming the field, and saves nothing', async () => {
+    await put({ header_light: '#2a2f8f', site_title: 'Before' });
+    for (const bad of ['red', '#fff', '2a2f8f', '#2a2f8g', '#2a2f8f;}', ' #2a2f8f', 2764687, true, ['#2a2f8f'], {}]) {
+      const { status, error } = await put({ site_title: 'After', header_light: bad });
+      expect(status, JSON.stringify(bad)).toBe(400);
+      expect(error.field).toBe('header_light');
+    }
+    const { data } = await put({});
+    expect(data).toMatchObject({ header_light: '#2a2f8f', site_title: 'Before' });
+  });
+
+  it('refuses an accent that is hard to read on its page, giving the contrast', async () => {
+    const yellow = await put({ accent_light: '#ffc933' });
+    expect(yellow.status).toBe(400);
+    expect(yellow.error.field).toBe('accent_light');
+    expect(yellow.error.message).toContain('1.5 to 1');
+    expect(yellow.error.message).toContain('darker');
+
+    const indigo = await put({ accent_dark: '#2a2f8f' });
+    expect(indigo.status).toBe(400);
+    expect(indigo.error.message).toContain('1.7 to 1');
+    expect(indigo.error.message).toContain('lighter');
+  });
+
+  it('accepts the same colours where they do read well, and any header', async () => {
+    expect((await put({ accent_dark: '#ffc933', header_light: '#ffc933', header_dark: '#777777' })).status).toBe(200);
+  });
+});
+
 describe('cache purge after a settings change (#74)', () => {
   const PUBLIC_HOST = 'purge.mysite.com';
   const purgeEnv = { ...env, PUBLIC_HOST };
@@ -187,6 +234,11 @@ describe('cache purge after a settings change (#74)', () => {
     it('clears every listed page, collection indexes included, for a branding key', async () => {
       await stillCached(send, { collections: [COLLECTION] });
       expect(await stillCached(send, { site_icon_key: '2026/12/abc-icon.png' })).toEqual([]);
+    });
+
+    it('clears them for a colour too (#101)', async () => {
+      await stillCached(send, { collections: [COLLECTION] });
+      expect(await stillCached(send, { header_dark: '#1b1f5e' })).toEqual([]);
     });
 
     it("clears a removed collection's old index page", async () => {

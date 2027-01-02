@@ -372,6 +372,24 @@ describe('update_site_settings — collections has a real schema, not {}', () =>
   });
 });
 
+describe('update_site_settings — colours (#101)', () => {
+  it('describes each colour, and sets and refuses them like the admin does', async () => {
+    const { body } = await rpc(owner, 'tools/list');
+    const { properties } = body.result.tools.find((t) => t.name === 'update_site_settings').inputSchema;
+    for (const key of ['accent_light', 'accent_dark', 'header_light', 'header_dark']) {
+      expect(properties[key].description).toContain('#rrggbb');
+    }
+
+    const update = (args) => rpc(owner, 'tools/call', { name: 'update_site_settings', arguments: args });
+    const ok = await update({ accent_light: '#2a2f8f', header_light: '#2a2f8f' });
+    expect(ok.body.result.isError).toBeFalsy();
+    const refused = await update({ accent_light: '#ffc933' });
+    expect(refused.body.result.isError).toBe(true);
+    expect(JSON.stringify(refused.body.result)).toContain('1.5 to 1');
+    await update({ accent_light: null, header_light: null });
+  });
+});
+
 describe('update_site_settings — on/off settings', () => {
   const update = (args) => rpc(owner, 'tools/call', { name: 'update_site_settings', arguments: args });
   const stored = (key) => env.DB.prepare(`SELECT value FROM settings WHERE key = ?`).bind(key).first('value');

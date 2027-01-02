@@ -34,6 +34,7 @@ import {
   updatePostRow,
 } from './admin-db.js';
 import { ALLOWED_TYPES, GPX_DECLARED_TYPES, MAX_UPLOAD_BYTES, mapMedia, storeMedia, uploadContentType } from './admin-media.js';
+import { COLOUR_KEYS } from '../assets/js/colours.js';
 import { BOOLEAN_KEYS, KNOWN_KEYS, updateSettings } from './admin-settings.js';
 import { can } from './auth.js';
 import { purgePostUrls } from './cache-purge.js';
@@ -588,10 +589,10 @@ const bool = (description) => ({ type: 'boolean', description });
 const SHORTCODE_HINT = `Embed shortcodes, one per line: ${embedShortcodeReference()}.`;
 
 /**
- * Structured schema for the `collections` settings key — every other key in
- * KNOWN_KEYS gets an empty `{}` schema below, or a boolean one if it's in
- * BOOLEAN_KEYS (without it, clients send the text "true"), but `collections`
- * is nested enough that a client has no
+ * Structured schema for the `collections` settings key. On/off settings get a
+ * boolean schema (without it, clients send the text "true"), colours a short
+ * description, and most others an empty `{}` (see settingSchema below), but
+ * `collections` is nested enough that a client has no
  * way to construct a valid one from the tool's one-line description alone.
  * Mirrors src/validate.js's validateCollections/validateFieldSpecs exactly
  * (SLUG_RE, BASE_PATH_RE, the 10-collection/20-field caps, the enum
@@ -603,6 +604,23 @@ const BASE_PATH_PATTERN = '^/[a-z0-9]+(-[a-z0-9]+)*$';
 // Shared by both upload tools' descriptions.
 const LOCATION_NOTE =
   'If the result has has_location: true, the file says where the photo was taken and anyone who downloads it can read that — tell the user.';
+
+function settingSchema(key) {
+  if (key === 'collections') return COLLECTIONS_SCHEMA;
+  if (BOOLEAN_KEYS.has(key)) return { type: 'boolean' };
+  if (COLOUR_KEYS.includes(key)) return colourSchema(key);
+  return {};
+}
+
+function colourSchema(key) {
+  const [part, theme] = key.split('_');
+  return {
+    type: ['string', 'null'],
+    description: part === 'accent'
+      ? `Colour of links, buttons and tags on the ${theme} theme, as #rrggbb. Refused below a contrast of 4.5 to 1 with the page. null restores the default.`
+      : `Background of the header bar on the ${theme} theme, as #rrggbb. Its text colour is chosen automatically. null restores the default.`,
+  };
+}
 
 const COLLECTIONS_SCHEMA = {
   type: 'array',
@@ -872,7 +890,7 @@ export const TOOLS = [
       type: 'object',
       properties: Object.fromEntries([...KNOWN_KEYS].map((key) => [
         key,
-        key === 'collections' ? COLLECTIONS_SCHEMA : BOOLEAN_KEYS.has(key) ? { type: 'boolean' } : {},
+        settingSchema(key),
       ])),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },

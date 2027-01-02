@@ -128,6 +128,9 @@ function themeRules(scope, theme, { accent, header }) {
       // Softened and full-strength text can come out alike on a mid-tone, so
       // the current page is underlined rather than told apart by colour.
       `${scope} .site-nav a[aria-current="page"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.4em}`,
+      // A site icon whose background matches the bar would lose its edges. Same
+      // line as the theme button's border.
+      `${scope} .site-header .brand-mark{box-shadow:0 0 0 1px var(--border)}`,
       // Sits over the bar when focused.
       `${scope} .skip-link:focus-visible{outline-color:${palette['--text']}}`
     );

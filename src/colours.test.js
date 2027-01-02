@@ -85,6 +85,12 @@ describe('siteColourCss', () => {
     }
   });
 
+  it('rings the site icon only where there is a header colour', () => {
+    expect(siteColourCss({ header_light: '#2a2f8f' })).toContain(':root[data-theme="light"] .site-header .brand-mark{box-shadow:');
+    expect(siteColourCss({ header_light: '#2a2f8f' })).not.toContain('[data-theme="dark"] .site-header');
+    expect(siteColourCss({ accent_light: '#2a2f8f', accent_dark: '#a5abff' })).not.toContain('.brand-mark');
+  });
+
   it('leaves a theme alone when only the other one has colours', () => {
     const css = siteColourCss({ accent_light: '#2a2f8f', header_light: '#2a2f8f' });
     expect(css).not.toContain('[data-theme="dark"]{');

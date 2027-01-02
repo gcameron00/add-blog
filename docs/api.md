@@ -471,7 +471,7 @@ independent: one that isn't set keeps the standard look. They apply to the publi
 | Setting | Colours |
 | --- | --- |
 | `accent_light`, `accent_dark` | Links, buttons, tags and the focus ring. Hover, tint and border shades are worked out from it |
-| `header_light`, `header_dark` | The header bar, as a solid colour. Its text turns light or dark to suit, and the focus ring inside it follows the text |
+| `header_light`, `header_dark` | The header bar, as a solid colour. Its text turns light or dark to suit, and the focus ring inside it follows the text. A site icon gets a thin ring, so it keeps its edges on a bar of the same colour |
 
 Anything but `#rrggbb` is a `400`. So is an accent with a contrast below 4.5 to 1 against its
 theme's page background, and the message gives the measured figure. A header colour is never

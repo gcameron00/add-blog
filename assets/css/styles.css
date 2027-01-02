@@ -723,7 +723,8 @@ label { font-size: var(--text-sm); font-weight: 550; display: block; margin-bott
 .btn--primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  /* Set with a site's own accent (colours.js), which may be too pale for white. */
+  color: var(--accent-text, #fff);
 }
 .btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 

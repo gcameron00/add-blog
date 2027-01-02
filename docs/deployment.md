@@ -1,26 +1,28 @@
 # Deployment runbook
 
-Everything needed to run add-blog as a fleet of blogs — one shared Worker script, one
-`[env.NAME]` block per site. First (and so far only) site: `blog.gcameron.com` /
-`blog-admin.gcameron.com`, live since Phase 3 (2026-07-27) — hostname routing, public
-read API, R2 media and feeds all real. Phase 4 (Access JWT verification, `GET
-/api/admin/me`) is live too (verified 2026-07-27) — the admin host genuinely requires a
-verified, provisioned identity now. **Phase 5 is complete** — posts write path
-(create/edit/publish/delete/revisions), settings/dashboard (`GET`/`PUT /settings`,
-`stats`, `audit`), media upload, tags (5d), authors (5e), the editor's cover-image/
-insert-from-library integration, the scheduled-post auto-publish cron (5f), and the
-editor's save-conflict handling (5g) are all deployed and running for `gcameron` —
-`deploy.yml` ships the whole Worker script on every push to `main`, so "merged" and
-"live" are the same moment here, not two separate steps. Two things remain purely as
-hands-on production *verification* passes (someone actually exercising it against real
-D1/R2 through the browser), not deployment, and neither blocks calling Phase 5 done:
-tags/authors haven't had that pass yet, and 5g's autosave conflict indicator hasn't been
-observed (its explicit-save half has, confirmed live) — see §6's table for the exact
-state of each. Export/import moved to Phase 7 (owner decision, 2026-07-29). See
-[implementation-plan.md](implementation-plan.md)'s Phase 5 and Phase 7 sections.
-Sections below
-double as the runbook for the *next* site: everything in §1-4 is real, owner-run work
-for `gcameron` already done; repeat it for each new one.
+Everything needed to run add-blog as a fleet of blogs: one shared Worker script, and one
+`[env.NAME]` block in `wrangler.toml` per site. That file is the current list of sites.
+
+Sections 1 to 4 are both a record of how the existing sites were set up and the runbook
+for the next one.
+
+## Adding a site, in order
+
+This order needs only one deploy, and the admin address is never live without a login.
+
+1. Check that the domain is an active zone in this Cloudflare account, with no A, AAAA or
+   CNAME record on the two hostnames the site will use (§2).
+2. Create its D1 database and R2 bucket (§1).
+3. Create the Access application for its admin hostname (§4). It doesn't need the Worker
+   to exist.
+4. Copy a recent site's whole `[env.NAME]` block and change its values (§3), and add the
+   name to the `site` matrix in `deploy.yml`.
+5. Check it with `npx wrangler deploy --env <site> --dry-run` and `npm test`, then open a
+   pull request. **Merging deploys every site, and makes the new one public at once.**
+6. Add the owner's `authors` row (§1). Until it exists, every admin and MCP request is
+   refused, even after a successful login.
+7. Run the checks in §6, add the rate-limiting rule (§1), and set the site's title and
+   description, since search engines can already find it.
 
 ---
 
@@ -54,11 +56,9 @@ which takes precedence there and which the live `ACCESS_AUD` and the MCP connect
 on. Anything a signed-out visitor sees can only be checked on the other sites.
 
 `main = "src/index.js"` is set as of Phase 2, so every push deploys the hostname
-router — see `wrangler.toml` for the current site list and
-[architecture.md](architecture.md) for what the router does. A *new* site's deploy
-still needs D1/R2 (§1) and, later, Access (§4, Phase 4 — not built yet, for any site)
-before it's safe to point a production domain at; those stay owner-driven, per-site
-steps, for the reasons in the note below.
+router — see [architecture.md](architecture.md) for what the router does. A *new* site
+needs its D1 database, R2 bucket (§1) and Access application (§4) before its first
+deploy; those stay owner-driven, per-site steps, for the reasons in the note below.
 
 > [!NOTE]
 > Whoever is applying `wrangler.toml`/`.assetsignore`/`.github/workflows/` changes,
@@ -72,17 +72,28 @@ steps, for the reasons in the note below.
 ## 1. Create the resources (per site)
 
 Each site gets its own database and bucket — never shared, per the single-tenant
-decision in [implementation-plan.md](implementation-plan.md). Already run for
-`gcameron`; repeat for a new site with its own names:
+decision in [implementation-plan.md](implementation-plan.md):
 
 ```bash
 # D1
-npx wrangler d1 create gcameron-blog
-# → note the database_id, goes in [[env.gcameron.d1_databases]]
+npx wrangler d1 create <site>-blog --location weur
+# → note the database_id, goes in [[env.<site>.d1_databases]]
 
 # R2
-npx wrangler r2 bucket create gcameron-blog-media
+npx wrangler r2 bucket create <site>-blog-media --location weur
 ```
+
+**Choose the location now: neither can be moved later.** `weur` is Western Europe. Without
+`--location`, Cloudflare picks somewhere near whoever ran the command, which for an agent
+or a CI job is often North America. A bucket's location hint only counts the first time
+its name is used, so deleting it and creating it again under the same name doesn't move it.
+
+**A bucket in the EU *jurisdiction* needs an extra line.** That is a different choice from
+a location: it guarantees that the data stays in the EU (`--jurisdiction eu`, or "Specify
+jurisdiction" in the dashboard). Its binding must say `jurisdiction = "eu"` (see
+`[[env.bigquestions.r2_buckets]]`), or the deploy can't find the bucket. Any other command
+has to name it too: without `--jurisdiction eu`, `wrangler r2 bucket info` reports that the
+bucket doesn't exist.
 
 **The schema is applied by the deploy, not by hand** (#20). A new site's D1 only has to
 *exist* (and its `database_id` be in `wrangler.toml`) before its first deploy: the
@@ -152,8 +163,8 @@ writes to D1 with no identity, so a scripted flood could use up the account's D1
 allowance — on the Workers Free plan that's shared by every site here, and running out
 stops admin saves, scheduled publishing and imports everywhere until the daily reset.
 In each site's zone: **Security → WAF → Rate limiting rules → Create rule** — match
-`http.request.uri.path eq "/api/pagecounter"` and `http.request.method eq "POST"`, count by
-IP, e.g. 30 requests per 10 seconds, action **Block**. A normal reader sends one
+`http.request.uri.path eq "/api/pagecounter"`, count by IP, e.g. 30 requests per 10
+seconds, action **Block**. (Adding `http.request.method eq "POST"` is optional.) A normal reader sends one
 request per page. The free plan includes one such rule per zone.
 
 **0011 (reader feedback, #73) is additive only** — a new `feedback_recent` table holding
@@ -174,8 +185,8 @@ it — #19's code shipping ahead of 0008 — broke three live sites: a live Work
 a table or column that doesn't exist yet is a 500, not a graceful fallback.
 
 Once the site's first deploy has applied the schema, seed the first owner so there is an
-identity that can log in — the email must match exactly the identity Access will
-present:
+identity that can log in. The email must match exactly the identity Access will present,
+and the name is the byline readers see on posts:
 
 ```sql
 INSERT INTO authors (id, email, name, role, created_at)
@@ -191,11 +202,14 @@ Domains don't support wildcards or paths, so the pattern is a bare hostname
 (`blog.gcameron.com`, not `blog.gcameron.com/*`; a `/*` pattern is rejected at deploy
 time, not silently accepted).
 
-The one prerequisite this doesn't remove: **the domain must already be a zone in the
-Cloudflare account** (nameservers pointed at Cloudflare) before its first deploy. A
-`routes` entry for a hostname with no zone behind it fails the deploy outright — this
-is the one genuinely manual, CF-dashboard step per new site, and it has to happen
-before step 3, not after.
+Three prerequisites this doesn't remove, all before the first deploy:
+
+- **The domain must already be an active zone in the Cloudflare account** (nameservers
+  pointed at Cloudflare). A `routes` entry for a hostname with no zone behind it fails the
+  deploy outright.
+- **Neither hostname may already have an A, AAAA or CNAME record.** A newly registered or
+  transferred domain can come with parking records, and these block the Custom Domain.
+- **`CLOUDFLARE_API_TOKEN` must cover the zone**: "All zones", or a list that includes it.
 
 ## 3. `wrangler.toml` — one shared Worker, one `[env.NAME]` block per site
 
@@ -218,45 +232,51 @@ run_worker_first = true               # Phase 2 — required: see below
 
 # --- one block like this per site --------------------------------------
 
-[env.gcameron]
-name = "gcameron-blog"                 # Phase 2 — the Worker's name; created on first deploy
-routes = [                             # Phase 2 — bare hostnames only, see §2
-  { pattern = "blog.gcameron.com",       custom_domain = true },
-  { pattern = "blog-admin.gcameron.com", custom_domain = true },
+[env.mysite]
+name = "mysite-blog"                    # the Worker's name; created on first deploy
+routes = [                              # bare hostnames only, see §2
+  { pattern = "mysite.com",            custom_domain = true },  # or blog.mysite.com
+  { pattern = "blog-admin.mysite.com", custom_domain = true },
 ]
 
-[env.gcameron.vars]
-PUBLIC_HOST = "blog.gcameron.com"       # Phase 2
-ADMIN_HOST  = "blog-admin.gcameron.com" # Phase 2
-# ACCESS_TEAM_DOMAIN = "..."            # Phase 4 (non-secret — see below)
-# ACCESS_AUD         = "..."            # Phase 4
+[[env.mysite.d1_databases]]             # this site's own database
+binding = "DB"
+database_name = "mysite-blog"
+database_id = "<id from §1>"
 
-# [[env.gcameron.d1_databases]]         # Phase 3 — this site's own database
-# binding = "DB"
-# database_name = "gcameron-blog"
-# database_id = "<id from step 1, this site's own D1>"
+[[env.mysite.r2_buckets]]               # this site's own bucket
+binding = "MEDIA"
+bucket_name = "mysite-blog-media"
+# jurisdiction = "eu"                   # only for a bucket in the EU jurisdiction, see §1
 
-# [[env.gcameron.r2_buckets]]           # Phase 3 — this site's own bucket
-# binding = "MEDIA"
-# bucket_name = "gcameron-blog-media"
-
-[[env.gcameron.queues.producers]]       # Reader feedback (#73) — shared by every site
+[[env.mysite.queues.producers]]         # reader feedback (#73) — shared by every site
 binding = "FEEDBACK_QUEUE"
 queue = "add-blog-feedback"
 
-[[env.gcameron.ratelimits]]             # Reader feedback — namespace_id unique per site
+[[env.mysite.ratelimits]]               # reader feedback
 name = "FEEDBACK_LIMIT"
-namespace_id = "7301"
+namespace_id = "<next unused number>"   # unique per site: grep namespace_id wrangler.toml
 simple = { limit = 3, period = 60 }
 
-# [env.gcameron.triggers]               # Phase 5f — src/cron.js, built; uncomment
-# crons = ["*/5 * * * *"]               # to turn on auto-publish for this site
+[env.mysite.assets]                     # repeated on every site, see below
+directory = "."
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[env.mysite.vars]
+PUBLIC_HOST = "mysite.com"              # must match routes exactly
+ADMIN_HOST  = "blog-admin.mysite.com"
+ACCESS_TEAM_DOMAIN = "..."              # from §4 (not secrets, see §5)
+ACCESS_AUD         = "..."
+
+[env.mysite.triggers]                   # publishes scheduled posts (src/cron.js)
+crons = ["*/5 * * * *"]                 # leave this table out to turn that off
 ```
 
-`gcameron`'s real `wrangler.toml` already has this block uncommented (owner decision,
-2026-07-29: check every 5 minutes) — it's shown commented here only because this is the
-generic new-site template, and a new site's owner should decide for themselves whether
-they want a standing cron before it starts firing against their D1.
+If a real block in `wrangler.toml` has something this example lacks, the real block is
+right. Keep `[env.mysite.triggers]` after the vars: a TOML table header applies to every
+key that follows it, so a var placed below it silently stops being a var.
 
 **`[assets] binding = "ASSETS"` and `run_worker_first = true` are not optional.**
 Without `run_worker_first`, Cloudflare serves a matching static file *before* the
@@ -288,10 +308,8 @@ AI Anti-Bot Protection, challenging the importer's fetches as bruteforce/DoS-sha
 traffic. Nothing in `wrangler.toml` fixes that — it's a hosting-level setting on each
 site's own SiteGround account.
 
-**Adding a new site** is: add its zone in Cloudflare (§2), copy an `[env.NAME]` block
-and change the name/routes/vars, add the same `NAME` to `deploy.yml`'s `site` matrix,
-push. No per-site code changes, ever — that's the point of keeping the domain out of
-`src/`.
+**Adding a new site** never needs a code change — that's the point of keeping the domain
+out of `src/`. The steps are at the top of this page.
 
 Two smaller items that also live in `wrangler.toml`, shared across all sites:
 
@@ -308,10 +326,9 @@ Worker source and SQL files are never uploaded into the public asset bundle.
 
 ## 4. Cloudflare Zero Trust Access
 
-**Done for `gcameron`** (2026-07-27) — Access application created, `ACCESS_TEAM_DOMAIN`
-and `ACCESS_AUD` are in `wrangler.toml`. Managed OAuth's redirect-URI allow-list got
-claude.ai's callback added 2026-07-31, once Phase 6 was live enough to test against
-(step 6 below). Repeat this per new site; steps below are the reference either way.
+**Do this before a site's first deploy.** The Worker only checks logins once
+`ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, so a site deployed without them has an admin
+address with no login. Each site has its own application, in the same Zero Trust team.
 
 Protect the admin hostname:
 
@@ -341,7 +358,8 @@ Protect the admin hostname:
    localhost/loopback clients" setting rather than a fixed URI to allow-list. See
    [mcp.md](mcp.md)'s Client configuration section for exactly which URI any other
    client needs.
-8. Copy the **Application Audience (AUD) tag** into `ACCESS_AUD`.
+8. Copy the **Application Audience (AUD) tag** into `ACCESS_AUD`, and the team's domain into
+   `ACCESS_TEAM_DOMAIN`.
 
 Verify before trusting it:
 
@@ -355,12 +373,9 @@ Verify before trusting it:
 
 ## 5. Secrets
 
-Secrets are per environment, same as everything else in §3 — put `--env <site>` on it,
-or it lands on the nameless top-level Worker, not any real site:
-
-```bash
-npx wrangler secret put SESSION_SIGNING_KEY --env gcameron   # signs preview links
-```
+The Worker needs none today. If one is ever added, secrets are per environment, same as
+everything else in §3: put `--env <site>` on `npx wrangler secret put <NAME>`, or it lands
+on the nameless top-level Worker, not any real site.
 
 `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` are plain `[vars]`, not secrets: they are
 public identifiers, and treating them as secrets encourages the mistake of thinking
@@ -368,20 +383,20 @@ possession of them proves anything. Security comes from JWT signature verificati
 
 ## 6. Post-deploy checks
 
-Split by what's actually built. Checking a later-phase row before that phase is
-deployed just gets you a confusing 404 for the wrong reason — this table exists so
-that doesn't happen.
+Everything below is built. In these tables `blog.<site>` stands for the public hostname,
+which on most sites is the bare domain. For a new site, the Phase 2 to 4 tables are the ones
+to run; the later ones record what has been tried by hand on `gcameron`.
 
 **Phase 2 (routing and headers — checkable today):**
 
 | Check | Expected |
 | --- | --- |
-| `GET https://blog.<site>/` | 200, post list, demo-data badge (Phase 3 removes it) |
+| `GET https://blog.<site>/` | 200, post list (empty on a new site, titled "The add-blog Journal") |
 | `GET https://blog.<site>/admin/` | 404 |
 | `GET https://blog.<site>/admin/mcp` | 404 |
 | `GET https://blog.<site>/api/admin/posts` | 404 |
 | `GET https://blog.<site>/mcp` | 404 |
-| `GET https://blog-admin.<site>/admin/` | 200 with no login *only* on a site that hasn't set up Phase 4 yet (see the README warning) — for `gcameron`, see the Phase 4 table below instead |
+| `GET https://blog-admin.<site>/admin/` | The Access login page, when signed out. A 200 means the site was deployed without Access (§4): fix that first |
 | `GET https://blog.<site>/health` | 200 JSON |
 | Any response on either host | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Request-Id` present |
 | Admin-host responses specifically | `Cache-Control: private, no-store`, `X-Frame-Options: DENY` |
@@ -403,7 +418,7 @@ turned out to be the CI deploy tool installing an unrelated wrangler version, no
 | A `draft`/`scheduled`/`archived` post | Absent from the public API, the feed, the sitemap and its own permalink — `404`, no signal it exists |
 | `GET https://blog.<site>/posts/<slug>` (published) | 200, real `<title>`/meta/OG tags, article body inlined |
 
-**Phase 4 (identity — checkable once a site has its Access application, e.g. `gcameron`):**
+**Phase 4 (identity — checkable once a site has its Access application):**
 
 | Check | Expected |
 | --- | --- |
@@ -523,5 +538,6 @@ D1 migrations are not rolled back by that (and there are no down-migrations —
 restoring a database means D1 Time Travel, `npx wrangler d1 time-travel restore`).
 Write migrations additively — add columns
 and tables, avoid destructive changes in the same release as the code that depends on
-them — so an old Worker version keeps running against a newer schema. Take an export
-(`POST /api/admin/export`) before any migration that drops or rewrites data.
+them — so an old Worker version keeps running against a newer schema. Before any migration
+that drops or rewrites data, take a copy with
+`npx wrangler d1 export <site>-blog --remote --output backup.sql`, and keep it out of the repo.

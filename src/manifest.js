@@ -24,6 +24,7 @@
  * (site.webmanifest and favicon.ico, both at the repo root) to serve as-is.
  */
 
+import { browserThemeColours, DEFAULT_THEME_COLOUR } from '../assets/js/colours.js';
 import { getSettings } from './db.js';
 
 const DEFAULT_NAME = 'The add-blog Journal';
@@ -54,7 +55,8 @@ export async function handleManifest(request, url, env) {
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#2563eb',
+    // One value only: the manifest has no light/dark variants.
+    theme_color: browserThemeColours(settings)?.light ?? DEFAULT_THEME_COLOUR,
     icons,
   };
 

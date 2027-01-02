@@ -92,6 +92,64 @@
           </details>
 
           <details class="card card--collapsible">
+            <summary class="card__header"><h2>Colours</h2></summary>
+            <p class="field__hint" style="margin-top: 0">
+              For the public site only. Light and dark are separate because one colour rarely
+              suits both. Leave any of them empty to keep the default. After a change, posts
+              can take up to an hour to catch up.
+            </p>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="accent_light">Accent, light theme</label>
+                <div class="colour-field" data-colour="accent_light">
+                  <input type="color" aria-label="Accent, light theme, colour picker" />
+                  <input type="text" id="accent_light" name="accent_light" placeholder="Default" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="accent_light-error" />
+                  <button class="btn btn--sm btn--ghost" type="button" aria-label="Clear accent, light theme" hidden>Clear</button>
+                </div>
+                <p class="field__error" id="accent_light-error" role="status"></p>
+              </div>
+              <div class="field">
+                <label for="accent_dark">Accent, dark theme</label>
+                <div class="colour-field" data-colour="accent_dark">
+                  <input type="color" aria-label="Accent, dark theme, colour picker" />
+                  <input type="text" id="accent_dark" name="accent_dark" placeholder="Default" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="accent_dark-error" />
+                  <button class="btn btn--sm btn--ghost" type="button" aria-label="Clear accent, dark theme" hidden>Clear</button>
+                </div>
+                <p class="field__error" id="accent_dark-error" role="status"></p>
+              </div>
+            </div>
+            <p class="field__hint" style="margin-top: 0">Links, buttons and tags. It has to stand out enough from the page to be readable.</p>
+
+            <div class="form-row" style="margin-top: 1rem">
+              <div class="field">
+                <label for="header_light">Header, light theme</label>
+                <div class="colour-field" data-colour="header_light">
+                  <input type="color" aria-label="Header, light theme, colour picker" />
+                  <input type="text" id="header_light" name="header_light" placeholder="Default" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="header_light-error" />
+                  <button class="btn btn--sm btn--ghost" type="button" aria-label="Clear header, light theme" hidden>Clear</button>
+                </div>
+                <p class="field__error" id="header_light-error" role="status"></p>
+              </div>
+              <div class="field">
+                <label for="header_dark">Header, dark theme</label>
+                <div class="colour-field" data-colour="header_dark">
+                  <input type="color" aria-label="Header, dark theme, colour picker" />
+                  <input type="text" id="header_dark" name="header_dark" placeholder="Default" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="header_dark-error" />
+                  <button class="btn btn--sm btn--ghost" type="button" aria-label="Clear header, dark theme" hidden>Clear</button>
+                </div>
+                <p class="field__error" id="header_dark-error" role="status"></p>
+              </div>
+            </div>
+            <p class="field__hint" style="margin-top: 0">The bar at the top. Its text turns light or dark by itself.</p>
+
+            <div class="field" style="margin: 1rem 0 0">
+              <p class="small" style="font-weight: 550; margin: 0 0 .25rem">Preview</p>
+              <div class="form-row" data-colour-previews aria-hidden="true"></div>
+            </div>
+          </details>
+
+          <details class="card card--collapsible">
             <summary class="card__header"><h2>Behaviour</h2></summary>
 
             <div class="form-row">

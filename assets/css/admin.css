@@ -789,6 +789,31 @@ a.stat--link .stat__label::after { content: ' →'; }
 .icon-preview img { width: 100%; height: 100%; object-fit: cover; }
 .icon-preview--wide { width: 7.6rem; aspect-ratio: 1200 / 630; }
 
+/* --- Site colours (#101) --------------------------------------------------- */
+
+.colour-field { display: flex; align-items: center; gap: var(--sp-2); }
+.colour-field input[type="color"] { flex: none; width: 2.75rem; height: 2.5rem; padding: 3px; cursor: pointer; }
+.colour-field input[type="text"] { flex: 1; min-width: 0; font-family: var(--font-mono); }
+
+/* Each preview shows one theme whatever the admin itself is using, so it sets
+   styles.css's variables again. Keep them the same as the ones there. */
+.colour-preview { border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--bg); color: var(--text); }
+.colour-preview--light {
+  --bg: #ffffff; --bg-inset: #f1f5f9; --border: #e2e8f0; --border-strong: #cbd5e1;
+  --text: #0f172a; --text-muted: #64748b; --text-invert: #ffffff;
+  --accent: #2563eb; --accent-hover: #1d4ed8; --accent-subtle: #eff6ff; --accent-border: #bfdbfe;
+}
+.colour-preview--dark {
+  --bg: #0b1120; --bg-inset: #1e293b; --border: #1e293b; --border-strong: #334155;
+  --text: #e2e8f0; --text-muted: #94a3b8; --text-invert: #0b1120;
+  --accent: #60a5fa; --accent-hover: #93c5fd; --accent-subtle: #17233d; --accent-border: #1e3a5f;
+}
+.colour-preview .site-header { position: static; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.colour-preview .brand { min-width: 0; font-size: var(--text-base); }
+.colour-preview__tick { color: var(--accent); }
+.colour-preview__page { padding: var(--sp-4) var(--sp-3); font-size: var(--text-sm); }
+.colour-preview__row { display: flex; align-items: center; gap: var(--sp-3); }
+
 /* --- Activity ------------------------------------------------------------- */
 
 .activity { list-style: none; padding: 0; margin: 0; }

@@ -12,10 +12,11 @@
  * shipped form actually sends would make "Save settings" 400 in production.
  */
 
+import { COLOUR_KEYS } from '../assets/js/colours.js';
 import { getSettings } from './db.js';
 import { readJsonBody, requirePermission, requireSameOrigin, withErrors } from './admin-http.js';
 import { writeAuditLog } from './audit.js';
-import { ValidationError, validateNavConfig, validateAboutContent, validateCollections } from './validate.js';
+import { ValidationError, validateNavConfig, validateAboutContent, validateCollections, validateColour } from './validate.js';
 import { purgeBrandedPages } from './cache-purge.js';
 import { resolveCollections } from './collections.js';
 
@@ -28,7 +29,8 @@ import { resolveCollections } from './collections.js';
 // collections (migrations/0008) renders into the header/footer nav
 // (src/site-template.js) same as nav_config, so a change there needs the
 // same purge. feedback_enabled adds or removes the footer's Feedback link.
-const BRANDING_KEYS = new Set(['site_title', 'site_description', 'admin_url', 'nav_config', 'about_content', 'site_icon_key', 'social_image_key', 'collections', 'feedback_enabled']);
+// The colours (#101) are in every public page's <style> block and the manifest.
+const BRANDING_KEYS = new Set(['site_title', 'site_description', 'admin_url', 'nav_config', 'about_content', 'site_icon_key', 'social_image_key', 'collections', 'feedback_enabled', ...COLOUR_KEYS]);
 
 // Exported so src/mcp-tools.js's `update_site_settings` validates against
 // the exact same allow-list — one list, not two that can drift apart.
@@ -62,6 +64,8 @@ export const KNOWN_KEYS = new Set([
   // it). Seeded to '[]' by that migration, same "feature is off until an
   // owner writes something" posture as nav_config/about_content above.
   'collections',
+  // Accent and header colours, light and dark (#101, assets/js/colours.js).
+  ...COLOUR_KEYS,
 ]);
 
 // Readers compare these with a real `true` (src/views.js, src/site-template.js)
@@ -104,7 +108,11 @@ async function writeSettings(db, input) {
   if ('about_content' in input) validateAboutContent(input.about_content);
   if ('collections' in input) validateCollections(input.collections);
 
-  const entries = Object.entries(input).map(([key, value]) => [key, BOOLEAN_KEYS.has(key) ? toBoolean(key, value) : value]);
+  const entries = Object.entries(input).map(([key, value]) => {
+    if (BOOLEAN_KEYS.has(key)) return [key, toBoolean(key, value)];
+    if (COLOUR_KEYS.includes(key)) return [key, validateColour(key, value)];
+    return [key, value];
+  });
   if (entries.length) {
     const now = new Date().toISOString();
     await db.batch(

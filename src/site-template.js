@@ -20,6 +20,7 @@
  * custom links — admin/settings/index.html's "Navigation" card) so all 6
  * pages stay in sync with one edit instead of six.
  */
+import { browserThemeColours, siteColourCss } from '../assets/js/colours.js';
 import { escapeHtml } from '../assets/js/markdown.js';
 import { collectionTitle, resolveCollections } from './collections.js';
 
@@ -105,6 +106,24 @@ function renderFooterNav(nav, collections, { includeAdmin, feedback }) {
   return items.join('\n          ');
 }
 
+/**
+ * #101 — the site's own accent and header colours, as a <style> block after
+ * the stylesheets, plus the browser toolbar colour. A site with no colours set
+ * gets its page back untouched.
+ */
+function applySiteColours(html, settings) {
+  const css = siteColourCss(settings);
+  if (!css) return html;
+  const { light, dark } = browserThemeColours(settings);
+  return html
+    .replace(
+      /<meta name="theme-color" content="[^"]*" \/>/,
+      `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}" />\n` +
+        `    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}" />`
+    )
+    .replace('</head>', `  <style>\n${css}\n    </style>\n  </head>`);
+}
+
 export function applySiteBranding(html, settings) {
   const title = settings.site_title || DEFAULT_TITLE;
   let out = html.split(DEFAULT_TITLE).join(escapeHtml(title));
@@ -135,6 +154,8 @@ export function applySiteBranding(html, settings) {
       `<img class="brand-mark" src="${escapeHtml(iconUrl)}" alt="" width="32" height="32">`
     );
   }
+
+  out = applySiteColours(out, settings);
 
   // Regenerated from settings before the admin_url rewrite below, so a
   // freshly-emitted literal href="/admin/" still gets rewritten exactly as

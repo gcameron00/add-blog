@@ -1595,7 +1595,7 @@ const styleText = (palette) => Object.entries(palette).map(([name, value]) => `$
 function colourPreview(theme, { accent, header, title, iconKey }) {
   const headerStyle = header ? `${styleText(headerPalette(header))};background:${header};border-bottom-color:var(--bg-inset)` : null;
   const mark = iconKey
-    ? el('img', { class: 'brand-mark', src: `/media/${iconKey}`, alt: '' })
+    ? el('img', { class: 'brand-mark', src: `/media/${iconKey}`, alt: '', style: header ? 'box-shadow:0 0 0 1px var(--border)' : null })
     : icon('check', 'colour-preview__tick');
   return el('div', { class: `colour-preview colour-preview--${theme}`, style: accent ? styleText(accentPalette(theme, accent)) : null }, [
     el('div', { class: 'site-header', style: headerStyle }, [
